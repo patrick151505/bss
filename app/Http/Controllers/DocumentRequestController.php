@@ -629,6 +629,9 @@ class DocumentRequestController extends Controller
         if ($holdMessage = $this->holdMessage($citizen)) {
             return response()->json(['errors' => ['citizen_id' => [$holdMessage]]], 422);
         }
+        if ($reverify = $this->reverifyMessage($citizen)) {
+            return response()->json(['errors' => ['citizen_id' => [$reverify]]], 422);
+        }
         if ($walkinErrors = $this->prepareWalkin($citizen, $type, $request, false)) {
             return response()->json(['errors' => $walkinErrors], 422);
         }
@@ -731,6 +734,12 @@ class DocumentRequestController extends Controller
                 return response()->json(['errors' => ['citizen_id' => [$holdMessage]]], 422);
             }
             return back()->withErrors(['citizen_id' => $holdMessage])->withInput();
+        }
+        if ($reverify = $this->reverifyMessage($citizen)) {
+            if ($request->wantsJson()) {
+                return response()->json(['errors' => ['citizen_id' => [$reverify]]], 422);
+            }
+            return back()->withErrors(['citizen_id' => $reverify])->withInput();
         }
         // Check "care of" before prepareWalkin saves the walk-in's details.
         [$careOfErrors, $careOf] = $this->careOfFor($citizen, $request);
@@ -848,6 +857,115 @@ class DocumentRequestController extends Controller
         return $hold
             ? 'This citizen is on hold and cannot be issued documents. Reason: ' . $hold->reason
             : null;
+    }
+
+    /** Why a document can't be made until the voter is re-checked, or null. */
+    private function reverifyMessage(?Citizen $citizen): ?string
+    {
+        return $citizen?->needsReverify()
+            ? 'This voter\'s verification expired on ' . $citizen->verificationExpiresAt()->format('M d, Y')
+                . '. Check the COMELEC list and re-verify them first.'
+            : null;
+    }
+
+    /** Voter verification status shown when a citizen is picked on the request form. */
+    private function verificationPayload(Citizen $c): array
+    {
+        return [
+            'expired'     => $c->needsReverify(),
+            'verified_at' => $c->is_verify ? $c->verified_at?->format('M d, Y') : null,
+            'expires_at'  => $c->verificationExpiresAt()?->format('M d, Y'),
+            'precinct'    => $c->pricinct_no,
+            'can_archive' => (bool) auth()->user()?->can('citizens.archive'),
+        ];
+    }
+
+    public function verifyStatus(Request $request)
+    {
+        $request->validate(['citizen_id' => 'required|integer']);
+        $citizen = Citizen::withWalkins()->findOrFail($request->citizen_id);
+
+        return response()->json($this->verificationPayload($citizen));
+    }
+
+    /**
+     * Re-verify an expired voter against the COMELEC list:
+     *  - still_voter: precinct typed again, verified again from today;
+     *  - not_voter:   no longer on the list, voter flag removed, the request may go on;
+     *  - moved_out:   no longer on the list and has left the barangay, archived.
+     */
+    public function reverify(Request $request)
+    {
+        $data = $request->validate([
+            'citizen_id' => 'required|integer',
+            'result'     => 'required|in:still_voter,not_voter,moved_out',
+            'precinct'   => 'required_if:result,still_voter|nullable|string|min:5|max:6',
+        ], [
+            'precinct.required_if' => 'Type the precinct number from the COMELEC list.',
+            'precinct.min'         => 'Precinct No. must be at least 5 characters (e.g. 0055F).',
+            'precinct.max'         => 'Precinct No. must not exceed 6 characters.',
+        ]);
+        $citizen = Citizen::findOrFail($data['citizen_id']);   // active residents only
+        $name    = "{$citizen->lname}, {$citizen->fname}";
+
+        if ($data['result'] === 'moved_out' && !$request->user()->can('citizens.archive')) {
+            return response()->json(['errors' => ['result' => ['You are not allowed to archive citizens.']]], 403);
+        }
+
+        $before = [
+            'voter'    => $citizen->voters ? 'Yes' : 'No',
+            'precinct' => $citizen->pricinct_no ?: '—',
+            'verified' => $citizen->verified_at?->format('M d, Y') ?? '—',
+        ];
+
+        if ($data['result'] === 'still_voter') {
+            $precinct = strtoupper(trim($data['precinct']));
+            $citizen->voters            = 1;
+            $citizen->pricinct_no       = $precinct;
+            $citizen->verified_at       = now();      // a new verification period starts today
+            $citizen->date_last_updated = now();
+            $citizen->save();
+
+            ActivityLog::record('updated', 'citizen', $citizen->id,
+                "{$name}: voter re-verified against the COMELEC list (precinct {$precinct})",
+                ['changed' => [
+                    'precinct' => ['from' => $before['precinct'], 'to' => $precinct],
+                    'verified' => ['from' => $before['verified'], 'to' => now()->format('M d, Y')],
+                ]]);
+            $message = "{$citizen->full_name} is verified again until " . $citizen->verificationExpiresAt()->format('M d, Y') . '.';
+        } else {
+            $note = 'Not on the COMELEC list as of ' . now()->format('M d, Y');
+            $citizen->voters            = 0;
+            $citizen->pricinct_no       = null;     // the saving hook clears is_verify and verified_at
+            $citizen->date_last_updated = now();
+            if ($data['result'] === 'moved_out') {
+                $citizen->is_active      = 0;
+                $citizen->archive_reason = "Moved out. {$note}.";
+                $citizen->archived_at    = now();
+                $citizen->archived_by    = auth()->id();
+            }
+            $citizen->save();
+
+            ActivityLog::record('updated', 'citizen', $citizen->id,
+                "{$name}: {$note}, marked not a voter",
+                ['changed' => [
+                    'voter'    => ['from' => $before['voter'], 'to' => 'No'],
+                    'precinct' => ['from' => $before['precinct'], 'to' => '—'],
+                ]]);
+
+            if ($data['result'] === 'moved_out') {
+                ActivityLog::record('archived', 'citizen', $citizen->id, "{$name} was archived", ['reason' => $citizen->archive_reason]);
+                $message = "{$citizen->full_name} was marked not a voter and moved to the Archive (moved out).";
+            } else {
+                $message = "{$citizen->full_name} was marked not a voter. You can continue with the request.";
+            }
+        }
+
+        return response()->json([
+            'message'  => $message,
+            'archived' => $data['result'] === 'moved_out',
+            'status'   => $this->verificationPayload(Citizen::withInactive()->find($citizen->id)),
+        ]);
     }
 
     public function approve(DocumentRequest $documentRequest)

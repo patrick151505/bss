@@ -424,6 +424,35 @@ class Citizen extends Model
         });
     }
 
+    /**
+     * Verified voters whose verification ran out (older than the ID validity,
+     * Settings → General Info). They must be re-checked against the COMELEC
+     * list before their next document.
+     */
+    public function scopeVerificationExpired($query)
+    {
+        $table = $query->getModel()->getTable();
+        return $query->where("$table.is_verify", 1)
+            ->whereNotNull("$table.verified_at")
+            ->where("$table.verified_at", '<=', Setting::instance()->verificationCutoff());
+    }
+
+    /** When this voter verification runs out, or null when not verified. */
+    public function verificationExpiresAt(): ?\Carbon\Carbon
+    {
+        if (!$this->is_verify || !$this->verified_at || $this->is_walkin) {
+            return null;
+        }
+        return Setting::instance()->idValidUntil($this->verified_at);
+    }
+
+    /** A verified voter whose verification has run out. */
+    public function needsReverify(): bool
+    {
+        $until = $this->verificationExpiresAt();
+        return $until !== null && $until->isPast();
+    }
+
     /** Include archived citizens alongside active ones. */
     public function scopeWithInactive($query)
     {

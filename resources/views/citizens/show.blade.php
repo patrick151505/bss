@@ -1264,9 +1264,25 @@
 
                 <div class="flex justify-between items-center py-2.5 text-sm">
                     <span class="text-gray-400">Verified</span>
-                    <span class="{{ $citizen->is_verify ? 'text-success' : 'text-gray-400' }} font-medium">
-                        {{ $citizen->is_verify ? 'Verified' : 'Unverified' }}
+                    @if($citizen->needsReverify())
+                    <span class="text-end">
+                        <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                            <span class="w-1.5 h-1.5 inline-block bg-yellow-400 rounded-full"></span>Expired — re-verify
+                        </span>
+                        <span class="block text-xs text-gray-400 mt-0.5" title="Checked against the COMELEC list on the next document request">
+                            since {{ $citizen->verificationExpiresAt()->format('M d, Y') }}
+                        </span>
                     </span>
+                    @else
+                    <span class="text-end">
+                        <span class="{{ $citizen->is_verify ? 'text-success' : 'text-gray-400' }} font-medium">
+                            {{ $citizen->is_verify ? 'Verified' : 'Unverified' }}
+                        </span>
+                        @if($citizen->is_verify && $citizen->verificationExpiresAt())
+                        <span class="block text-xs text-gray-400">until {{ $citizen->verificationExpiresAt()->format('M d, Y') }}</span>
+                        @endif
+                    </span>
+                    @endif
                 </div>
 
             </div>

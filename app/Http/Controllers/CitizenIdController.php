@@ -23,9 +23,10 @@ class CitizenIdController extends Controller
             $query->whereHas('citizen', fn($q) => $q->where('address', $addr));
         }
 
-        // Date range: a preset (today/week/month) resolves to a start/end range,
-        // or "custom" uses the manual date_start/date_end pickers.
-        [$dateStart, $dateEnd] = $this->resolveDateRange($request);
+        // Date range: a preset resolves to a start/end range, "custom" uses the
+        // manual date_start/date_end pickers. With no choice yet, show today's IDs.
+        $range = $this->selectedRange($request);
+        [$dateStart, $dateEnd] = $this->resolveDateRange($request, $range);
         if ($dateStart) {
             $query->whereDate('created_at', '>=', $dateStart);
         }
@@ -54,31 +55,38 @@ class CitizenIdController extends Controller
             ]);
         }
 
-        return view('citizens.ids.index', compact('ids', 'addresses', 'stats'));
+        return view('citizens.ids.index', compact('ids', 'addresses', 'stats', 'range'));
     }
 
     /**
-     * Resolve the date filter into a [start, end] pair of Y-m-d strings.
-     * A `range` preset (today/week/month) wins; `custom` uses the manual
-     * date_start/date_end fields; anything else means no date filter.
+     * The chosen date preset. Defaults to "today"; old links that only carry
+     * date_start/date_end count as a custom range.
      */
-    protected function resolveDateRange(Request $request): array
+    protected function selectedRange(Request $request): string
+    {
+        $range = $request->get('range');
+        if ($range === null || $range === '') {
+            return ($request->date_start || $request->date_end) ? 'custom' : 'today';
+        }
+
+        return in_array($range, ['today', 'yesterday', 'week', 'month', 'custom', 'all'], true) ? $range : 'today';
+    }
+
+    /**
+     * Resolve the date preset into a [start, end] pair of Y-m-d strings
+     * (null = no limit on that side).
+     */
+    protected function resolveDateRange(Request $request, string $range): array
     {
         $today = now();
 
-        return match ($request->get('range')) {
-            'today' => [$today->toDateString(), $today->toDateString()],
-            'week'  => [$today->copy()->startOfWeek()->toDateString(),  $today->copy()->endOfWeek()->toDateString()],
-            'month' => [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
-            'custom' => [
-                $request->date_start ?: null,
-                $request->date_end   ?: null,
-            ],
-            // Back-compat: manual dates still work even without choosing "custom".
-            default => [
-                $request->date_start ?: null,
-                $request->date_end   ?: null,
-            ],
+        return match ($range) {
+            'today'     => [$today->toDateString(), $today->toDateString()],
+            'yesterday' => [$today->copy()->subDay()->toDateString(), $today->copy()->subDay()->toDateString()],
+            'week'      => [$today->copy()->subDays(6)->toDateString(), $today->toDateString()],
+            'month'     => [$today->copy()->startOfMonth()->toDateString(), $today->copy()->endOfMonth()->toDateString()],
+            'custom'    => [$request->date_start ?: null, $request->date_end ?: null],
+            default     => [null, null], // all
         };
     }
 

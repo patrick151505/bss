@@ -122,6 +122,8 @@
                 ['key' => 'pwd',     'label' => 'PWD',          'n' => $stats['pwd'],     'icon' => 'mgc_heart_line',       'tone' => 'info'],
                 ['key' => 'solo',    'label' => 'Solo parents', 'n' => $stats['solo'],    'icon' => 'mgc_user_2_line',      'tone' => 'danger'],
                 ['key' => 'minors',  'label' => 'Minors (0–17)','n' => $stats['minors'],  'icon' => 'mgc_baby_line',        'tone' => 'dark'],
+                ['key' => 'reverify','label' => 'Re-verify due','n' => $stats['reverify'] ?? 0, 'icon' => 'mgc_alert_line',  'tone' => 'warning',
+                 'title' => 'Voters whose verification expired: re-check the COMELEC list on their next document request'],
             ];
             $toneCls = [
                 'primary' => 'bg-primary/10 text-primary', 'success' => 'bg-success/10 text-success',
@@ -129,11 +131,11 @@
                 'danger'  => 'bg-danger/10 text-danger',   'dark' => 'bg-dark/10 text-slate-700 dark:text-slate-200',
             ];
         @endphp
-        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 mb-4" id="stat-cards">
+        <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3 mb-4" id="stat-cards">
             @foreach($statCards as $c)
             <button type="button" data-quick="{{ $c['key'] }}"
                     class="stat-card card p-3 sm:p-4 text-start flex items-center gap-3 border-2 border-transparent hover:border-primary/40 transition"
-                    title="Show {{ strtolower($c['label']) }}">
+                    title="{{ $c['title'] ?? 'Show ' . strtolower($c['label']) }}">
                 <span class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 {{ $toneCls[$c['tone']] }}">
                     <i class="{{ $c['icon'] }} text-xl"></i>
                 </span>
@@ -364,6 +366,16 @@
                                     <option value="">All</option>
                                     <option value="1" {{ ($filters['voters'] ?? '') == '1' ? 'selected' : '' }}>Voter</option>
                                     <option value="0" {{ ($filters['voters'] ?? '') == '0' ? 'selected' : '' }}>Non-Voter</option>
+                                </select>
+                            </div>
+
+                            {{-- Voter verification (expires after the ID validity) --}}
+                            <div>
+                                <label class="text-gray-800 dark:text-gray-200 text-sm font-medium inline-block mb-2">Voter verification</label>
+                                <select name="verification" class="form-select">
+                                    <option value="">All</option>
+                                    <option value="current" {{ ($filters['verification'] ?? '') === 'current' ? 'selected' : '' }}>Verified (current)</option>
+                                    <option value="expired" {{ ($filters['verification'] ?? '') === 'expired' ? 'selected' : '' }}>Expired (re-verify due)</option>
                                 </select>
                             </div>
 
@@ -1590,7 +1602,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // ── Quick-filter count cards ───────────────────────────
     // Each card shows one group. It replaces the group filters (voter, senior,
     // PWD, solo parent, age) and keeps the rest (zone, search, tags…).
-    const GROUP_SELECTS = ['voters', 'senior', 'is_pwd', 'is_soloparents'];
+    const GROUP_SELECTS = ['voters', 'senior', 'is_pwd', 'is_soloparents', 'verification'];
     const QUICK = {
         all:     {},
         voters:  { voters: '1' },
@@ -1598,6 +1610,7 @@ window.addEventListener('DOMContentLoaded', () => {
         pwd:     { is_pwd: '1' },
         solo:    { is_soloparents: '1' },
         minors:  { age: [0, 17] },
+        reverify: { verification: 'expired' },
     };
     const sel = name => form.querySelector('[name="' + name + '"]');
 
@@ -1614,7 +1627,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // Card numbers follow the list's other filters; refreshed with every list load.
-    const STAT_FIELD = { all: 'total', voters: 'voters', seniors: 'seniors', pwd: 'pwd', solo: 'solo', minors: 'minors' };
+    const STAT_FIELD = { all: 'total', voters: 'voters', seniors: 'seniors', pwd: 'pwd', solo: 'solo', minors: 'minors', reverify: 'reverify' };
     function paintStatCounts(stats) {
         document.querySelectorAll('[data-stat]').forEach(el => {
             const n = stats[STAT_FIELD[el.dataset.stat]];

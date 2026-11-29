@@ -91,16 +91,18 @@ class CitizenController extends Controller
      */
     private function listStats(array $filters = []): array
     {
-        $base = array_diff_key($filters, array_flip(['voters', 'senior', 'is_pwd', 'is_soloparents', 'age_min', 'age_max']));
+        $base = array_diff_key($filters, array_flip(['voters', 'senior', 'is_pwd', 'is_soloparents', 'age_min', 'age_max', 'verification']));
         $age = 'TIMESTAMPDIFF(YEAR, bday, CURDATE())';
+        $cutoff = \App\Models\Setting::instance()->verificationCutoff()->format('Y-m-d H:i:s');
         $row = Citizen::query()->where('is_active', 1)->tap(fn ($q) => $this->applyFilters($q, $base))->selectRaw("
             COUNT(*) AS total,
             SUM(voters = 1) AS voters,
             SUM({$age} >= 60) AS seniors,
             SUM(is_pwd = 1) AS pwd,
             SUM(is_soloparents = 1) AS solo,
-            SUM({$age} < 18) AS minors
-        ")->toBase()->first();
+            SUM({$age} < 18) AS minors,
+            SUM(is_verify = 1 AND verified_at IS NOT NULL AND verified_at <= ?) AS reverify
+        ", [$cutoff])->toBase()->first();
 
         return array_map('intval', (array) $row);
     }
@@ -224,6 +226,7 @@ class CitizenController extends Controller
         'approval_status', 'age_min', 'age_max',
         'voters', 'is_pwd', 'is_soloparents', 'senior',
         'household_search', 'hh_role', 'hh_assigned', 'tags', 'income_class',
+        'verification',
     ];
 
     /** The Citizens list filters, shared by the list and Export so both give the same records. */
@@ -240,6 +243,10 @@ class CitizenController extends Controller
             ->when(($filters['voters'] ?? '') !== '', fn($q) => $q->where('voters', $filters['voters']))
             // "Non-PWD" / "Not solo parent" are 0, so test for presence, not truthiness.
             ->when(($filters['is_pwd'] ?? '') !== '', fn($q) => $q->where('is_pwd', $filters['is_pwd']))
+            // Voter verification: expired = due for a COMELEC re-check; current = still good.
+            ->when(($filters['verification'] ?? '') === 'expired', fn($q) => $q->verificationExpired())
+            ->when(($filters['verification'] ?? '') === 'current', fn($q) => $q->where('is_verify', 1)
+                ->where('verified_at', '>', \App\Models\Setting::instance()->verificationCutoff()))
             ->when(($filters['is_soloparents'] ?? '') !== '', fn($q) => $q->where('is_soloparents', $filters['is_soloparents']))
             ->when($filters['age_min'] ?? null, function ($q, $v) {
                 $q->whereRaw('TIMESTAMPDIFF(YEAR, bday, CURDATE()) >= ?', [$v]);

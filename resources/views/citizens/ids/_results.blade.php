@@ -58,6 +58,7 @@
                 <td colspan="6" class="px-4 py-12 text-center text-gray-400 text-sm">
                     <i class="mgc_card_pay_line text-3xl block mb-2"></i>
                     No IDs found.
+                    <span class="block text-xs mt-1">Try another date in the Date Issued filter, e.g. "All time".</span>
                 </td>
             </tr>
             @endforelse
@@ -126,6 +127,7 @@
         <div class="col-span-full py-12 text-center text-gray-400 text-sm">
             <i class="mgc_card_pay_line text-3xl block mb-2"></i>
             No IDs found.
+            <span class="block text-xs mt-1">Try another date in the Date Issued filter, e.g. "All time".</span>
         </div>
         @endforelse
     </div>

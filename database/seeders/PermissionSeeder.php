@@ -47,11 +47,12 @@ class PermissionSeeder extends Seeder
             'tags'          => ['view', 'create', 'edit', 'delete'],
             'addresses'     => ['view', 'create', 'edit'],
             'settings'      => ['view', 'edit'],
-            'users'         => ['view', 'create', 'edit', 'delete'],
+            'users'         => ['view', 'create', 'edit', 'delete', 'reset'],
             'roles'         => ['view', 'create', 'edit', 'delete'],
             'activity_logs' => ['view'],
             'pets'          => ['view', 'create', 'edit', 'delete'],
             'login_logs'    => ['view'],
+            'kiosk'         => ['use'],
         ];
 
         foreach ($modules as $module => $actions) {
@@ -59,6 +60,10 @@ class PermissionSeeder extends Seeder
                 Permission::firstOrCreate(['name' => "{$module}.{$action}", 'guard_name' => 'web']);
             }
         }
+
+        // Roles → Document Types (Issue): "All document types, including ones added later".
+        // (Per-type issue_document.{id} permissions are made when a document type is created.)
+        Permission::firstOrCreate(['name' => 'issue_document.all', 'guard_name' => 'web']);
 
         // Super Admin — gets all permissions via gate bypass (HasRoles trait)
         $superAdmin = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
@@ -91,5 +96,8 @@ class PermissionSeeder extends Seeder
                 'events.create', 'events.edit',
                 'tags.create', 'tags.edit',
             ]));
+
+        // Self-service kiosk screen account: only opens the kiosk.
+        Role::firstOrCreate(['name' => 'Kiosk', 'guard_name' => 'web'])->syncPermissions(['kiosk.use']);
     }
 }

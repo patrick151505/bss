@@ -436,7 +436,10 @@ class KioskController extends Controller
     private function typeFor(DocumentType $t, Citizen $c, ?string $waitingQueue): array
     {
         $reason = null;
-        if ($waitingQueue) {
+        if ($c->needsReverify()) {
+            // Voter verification ran out: staff re-check the COMELEC list at the counter.
+            $reason = 'Your voter record needs to be verified again. Please go to the counter.';
+        } elseif ($waitingQueue) {
             $reason = "You already requested this today ({$waitingQueue}). Please go to the counter.";
         } elseif ($missing = PersonFields::missing($t, $c)) {
             $labels = array_map(fn($k) => strtolower(PersonFields::FIELDS[$k]['label']), $missing);

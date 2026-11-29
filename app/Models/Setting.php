@@ -73,6 +73,20 @@ class Setting extends Model
         };
     }
 
+    /**
+     * Voter verifications made on or before this moment have expired — the
+     * same length as the ID validity (a verification counted from $verifiedAt
+     * runs out at idValidUntil($verifiedAt)).
+     */
+    public function verificationCutoff(): \Carbon\Carbon
+    {
+        return match ($this->id_validity) {
+            '6m'    => now()->subMonths(6),
+            '1y'    => now()->subYear(),
+            default => now()->subYears(2),
+        };
+    }
+
     /** Human label for the current validity setting, e.g. "2 years". */
     public function idValidityLabel(): string
     {

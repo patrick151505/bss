@@ -129,6 +129,30 @@
                     </div>
                 </div>
 
+                {{-- Voter verification ran out: re-check the COMELEC list before issuing --}}
+                <div id="reverify-box" class="hidden mt-2 p-3 rounded-lg bg-warning/10 border border-warning/40">
+                    <div class="flex items-start gap-2.5">
+                        <i class="mgc_alert_line text-warning text-xl shrink-0 mt-0.5"></i>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-bold text-gray-800 dark:text-gray-100">Voter verification expired — re-verify first</p>
+                            <p class="text-xs text-gray-600 dark:text-gray-300 mt-0.5">
+                                Last verified <strong id="reverify-last"></strong>, expired <strong id="reverify-expired"></strong>.
+                                Precinct on record: <strong id="reverify-old-precinct"></strong>.
+                                Look the citizen up in the COMELEC master list.
+                            </p>
+                            <div class="mt-2.5 flex flex-wrap items-end gap-2">
+                                <div>
+                                    <label class="form-label text-xs mb-1" for="reverify-precinct">Precinct No. on the COMELEC list</label>
+                                    <input type="text" id="reverify-precinct" class="form-input w-36 uppercase" maxlength="6" placeholder="e.g. 0055F" autocomplete="off">
+                                </div>
+                                <button type="button" onclick="submitReverify('still_voter')" class="btn bg-success text-white"><i class="mgc_check_circle_line"></i> Still a voter</button>
+                                <button type="button" onclick="notOnComelecList()" class="btn bg-danger/25 text-danger hover:bg-danger hover:text-white"><i class="mgc_close_circle_line"></i> Not on the list</button>
+                            </div>
+                            <p id="reverify-error" class="hidden text-xs text-danger mt-1.5"></p>
+                        </div>
+                    </div>
+                </div>
+
                 {{-- Recent citizens quick-select grid --}}
                 @if($recentCitizens->isNotEmpty())
                 <div id="recent-grid" class="mt-4">
@@ -629,6 +653,144 @@ const WALKIN_SEARCH_URL = '{{ route('documents.requests.walkins.search') }}';
 const WALKIN_STORE_URL  = '{{ route('documents.requests.walkins.store') }}';
 const PERSON_CHECK_URL  = '{{ route('documents.requests.person-check') }}';
 const CITIZEN_EDIT_BASE = '{{ url('citizens') }}';
+const VERIFY_STATUS_URL = '{{ route('documents.requests.verify-status') }}';
+const REVERIFY_URL      = '{{ route('documents.requests.reverify') }}';
+let selectedReverify = false;   // the selected voter's verification ran out
+let reverifyCanArchive = false;
+let reverifySeq = 0;
+let lastCitizenFlags = {};
+
+// ── Expired voter verification ────────────────────────────────────────
+function showReverify(status) {
+    selectedReverify = !!(status && status.expired);
+    reverifyCanArchive = !!(status && status.can_archive);
+    const box = document.getElementById('reverify-box');
+    box.classList.toggle('hidden', !selectedReverify);
+    document.getElementById('reverify-error').classList.add('hidden');
+    if (!selectedReverify) return;
+    document.getElementById('reverify-last').textContent = status.verified_at || '—';
+    document.getElementById('reverify-expired').textContent = status.expires_at || '—';
+    document.getElementById('reverify-old-precinct').textContent = status.precinct || '—';
+    document.getElementById('reverify-precinct').value = '';   // typed again from the list, not copied
+}
+
+async function checkVerification(id) {
+    const mine = ++reverifySeq;
+    showReverify(null);
+    if (!id || selectedWalkin) return;
+    const res = await fetch(VERIFY_STATUS_URL + '?citizen_id=' + encodeURIComponent(id), { headers: { Accept: 'application/json' } })
+        .then(r => r.ok ? r.json() : null).catch(() => null);
+    if (mine !== reverifySeq || String(id) !== String(selectedId)) return;
+    showReverify(res);
+    if (selectedReverify) openReverifyModal(res);
+}
+
+// Small pop-up right after picking an expired voter, so it is not missed.
+// "Later" leaves the yellow box on the page (the request stays blocked).
+function openReverifyModal(status) {
+    const name = document.getElementById('card-name').textContent;
+    Swal.fire({
+        icon: 'warning',
+        title: 'Re-verify voter',
+        width: 420,
+        html: `<p class="text-sm"><strong>${escHtml(name)}</strong>: voter verification expired on <strong>${escHtml(status.expires_at || '—')}</strong>.</p>
+               <p class="text-sm mt-1">Old precinct: <strong>${escHtml(status.precinct || '—')}</strong>. Check the COMELEC master list.</p>`,
+        input: 'text',
+        inputLabel: 'Precinct No. on the COMELEC list',
+        inputPlaceholder: 'e.g. 0055F',
+        inputAttributes: { maxlength: 6, autocomplete: 'off', style: 'text-transform:uppercase' },
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: 'Still a voter',
+        denyButtonText: 'Not on the list',
+        cancelButtonText: 'Later',
+        reverseButtons: true,
+        preConfirm: v => {
+            if ((v || '').trim().length < 5) {
+                Swal.showValidationMessage('Type the precinct number from the COMELEC list (e.g. 0055F).');
+                return false;
+            }
+            return v.trim();
+        },
+        didOpen: () => {
+            document.querySelector('.swal2-confirm')?.style.setProperty('background-color', '#0acf97', 'important');
+            document.querySelector('.swal2-deny')?.style.setProperty('background-color', '#fa5c7c', 'important');
+        },
+    }).then(r => {
+        if (r.isConfirmed) {
+            document.getElementById('reverify-precinct').value = r.value;
+            submitReverify('still_voter');
+        } else if (r.isDenied) {
+            notOnComelecList();
+        }
+    });
+}
+
+async function submitReverify(result) {
+    const err = document.getElementById('reverify-error');
+    err.classList.add('hidden');
+    const precinct = document.getElementById('reverify-precinct').value.trim();
+    if (result === 'still_voter' && precinct.length < 5) {
+        err.textContent = 'Type the precinct number from the COMELEC list (e.g. 0055F).';
+        err.classList.remove('hidden');
+        document.getElementById('reverify-precinct').focus();
+        return false;
+    }
+    const res = await fetch(REVERIFY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+        body: JSON.stringify({ citizen_id: selectedId, result, precinct }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        err.textContent = data.errors ? Object.values(data.errors).flat()[0] : (data.message || 'Could not save. Please try again.');
+        err.classList.remove('hidden');
+        return false;
+    }
+    if (data.archived) {
+        await Swal.fire({
+            icon: 'success', title: 'Moved to the Archive', text: data.message,
+            didOpen: () => document.querySelector('.swal2-confirm')?.style.setProperty('background-color', '#727cf5', 'important'),
+        });
+        clearCitizen();
+        return true;
+    }
+    showReverify(data.status);
+    if (result === 'still_voter') {
+        Swal.fire({ icon: 'success', title: 'Verified', text: data.message, timer: 2200, showConfirmButton: false });
+    } else {
+        renderCitizenTags({ ...(lastCitizenFlags || {}), voter: false });
+        Swal.fire({ icon: 'info', title: 'Marked not a voter', text: data.message, timer: 2600, showConfirmButton: false });
+    }
+    return true;
+}
+
+// Enter in the precinct box saves "Still a voter" instead of submitting the request form.
+document.getElementById('reverify-precinct').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submitReverify('still_voter'); }
+});
+
+// Not on the COMELEC list: staff decide whether the person still lives here.
+function notOnComelecList() {
+    Swal.fire({
+        icon: 'question',
+        title: 'Not on the COMELEC list',
+        html: 'The voter flag and precinct will be removed.<br><br>Does this person <strong>still live in the barangay</strong>?',
+        showCancelButton: true,
+        showDenyButton: reverifyCanArchive,
+        confirmButtonText: 'Still lives here — continue',
+        denyButtonText: 'Moved out — archive',
+        cancelButtonText: 'Cancel',
+        reverseButtons: true,
+        didOpen: () => {
+            document.querySelector('.swal2-confirm')?.style.setProperty('background-color', '#727cf5', 'important');
+            document.querySelector('.swal2-deny')?.style.setProperty('background-color', '#fa5c7c', 'important');
+        },
+    }).then(r => {
+        if (r.isConfirmed) submitReverify('not_voter');
+        else if (r.isDenied) submitReverify('moved_out');
+    });
+}
 let selectedWalkin = null;   // the walk-in payload when the requester is a walk-in
 
 // ── Walk-in pop-up ────────────────────────────────────────────────────
@@ -1189,8 +1351,10 @@ function selectCitizen(id, name, address, contact, qrcode, profileUrl, flags) {
     document.getElementById('card-name').textContent    = name;
     document.getElementById('card-address').textContent = address || '—';
     document.getElementById('card-contact').textContent = contact ? ('📞 ' + contact) : '';
-    renderCitizenTags(flags || {});
+    lastCitizenFlags = flags || {};
+    renderCitizenTags(lastCitizenFlags);
     showHold(flags && flags.hold);
+    checkVerification(id);
 
     // Show profile photo if available
     const avatar = document.getElementById('card-avatar');
@@ -1257,6 +1421,8 @@ function clearCitizen() {
     searchInput.value = '';
     document.getElementById('citizen-card').classList.add('hidden');
     showHold(null);
+    reverifySeq++;
+    showReverify(null);
     const grid = document.getElementById('recent-grid');
     if (grid) grid.classList.remove('hidden');
     document.querySelectorAll('.recent-citizen-btn').forEach(btn => {
@@ -1693,6 +1859,19 @@ function openRequestReview() {
         err.classList.remove('hidden');
         document.getElementById('careof-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
         document.getElementById('careof-search').focus();
+        return;
+    }
+
+    if (selectedReverify) {
+        document.getElementById('reverify-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        Swal.fire({
+            icon: 'warning',
+            title: 'Re-verify the voter first',
+            text: 'This voter\'s verification expired. Check the COMELEC list, then choose "Still a voter" or "Not on the list".',
+            didOpen: () => {
+                document.querySelector('.swal2-confirm')?.style.setProperty('background-color', '#727cf5', 'important');
+            },
+        });
         return;
     }
 

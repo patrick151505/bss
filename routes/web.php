@@ -569,6 +569,9 @@ Route::middleware('auth')->group(function () {
             Route::post('requests/walkins',                 [DocumentRequestController::class, 'walkinStore'])->name('requests.walkins.store');
             Route::get('requests/person-check',             [DocumentRequestController::class, 'personCheck'])->name('requests.person-check');
             Route::post('requests/person-photo',            [DocumentRequestController::class, 'personPhoto'])->name('requests.person-photo');
+            // Expired voter verification: check the COMELEC list again before issuing
+            Route::get('requests/verify-status',            [DocumentRequestController::class, 'verifyStatus'])->name('requests.verify-status');
+            Route::post('requests/reverify',                [DocumentRequestController::class, 'reverify'])->name('requests.reverify');
         });
 
         Route::get('requests/{documentRequest}',            [DocumentRequestController::class, 'show'])->name('requests.show');

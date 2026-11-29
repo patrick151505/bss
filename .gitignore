@@ -19,3 +19,6 @@ yarn-error.log
 
 # Local tools (e.g. the promo video recorder) — never part of the repo
 /tools/
+
+# Internal guides, demo data and scripts (kept on this PC only)
+/docs/

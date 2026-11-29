@@ -19,14 +19,26 @@
 return [
 
     [
+        'version' => '3.8',
+        'date'    => '2026-11-29',
+        'title'   => 'Barangay IDs open on today',
+        'summary' => 'The Barangay IDs page now shows the IDs issued today first, with quick date choices.',
+        'changes' => [
+            ['type' => 'improved', 'module' => 'Citizens', 'text' => 'Barangay IDs: the list now opens on the IDs issued today. The Date Issued filter has Today, Yesterday, Last 7 days, This month, Custom range (from and to dates) and All time.'],
+        ],
+    ],
+
+    [
         'version' => '3.7',
         'date'    => '2026-11-26',
-        'title'   => 'Automatic backups, walk-in "Care of", issue all document types',
-        'summary' => 'Weekly backups of the database and uploads to Google Drive. Walk-in document requests must name the resident who vouches for them. A role can be allowed to issue every document type.',
+        'title'   => 'Automatic backups, voter re-verification, walk-in "Care of"',
+        'summary' => 'Weekly backups of the database and uploads to Google Drive. Voters whose verification expired are checked against the COMELEC list before their next document. Walk-in document requests must name the resident who vouches for them. A role can be allowed to issue every document type.',
         'changes' => [
             ['type' => 'new', 'module' => 'Settings', 'text' => 'Settings → Backups (Super Admin only): every Friday at 2:00 AM the whole database and all uploaded photos and files are saved in a password-protected backup, copied to Google Drive in a folder named after the barangay (e.g. "BSS Backups – Barangay San Jose"), and only the newest 4 backups are kept (older ones are deleted automatically, also in Google Drive). The page shows the last good backup, lets you back up now or download a backup, and every Super Admin gets an email if a backup fails.'],
             ['type' => 'new', 'module' => 'Roles', 'text' => 'Roles → Document Types (Issue) has an "All document types, including ones added later" box. Tick it and the role can issue every type, and any new document type is included automatically, so roles do not need to be updated each time a type is added.'],
+            ['type' => 'new', 'module' => 'Documents', 'text' => 'Voter re-verification: a voter verification is good for as long as the Barangay ID validity (Settings → General Info, e.g. 2 years). When an expired voter is picked on New Request, a small pop-up asks staff to check the COMELEC master list first (choosing "Later" keeps a yellow reminder on the page and the request waits): type the precinct number again ("Still a voter", verified for another period), or choose "Not on the list" and then "Still lives here" (marked not a voter, the request continues) or "Moved out" (moved to the Archive). Each check is saved in the citizen history. At the kiosk, an expired voter is asked to go to the counter.'],
             ['type' => 'new', 'module' => 'Documents', 'text' => 'Walk-ins must now have a "Care of": when a document is requested for a walk-in, pick the registered resident who vouches for them (not a walk-in, not on hold). It shows on the review, in the Remarks of the request ("Walk-in, care of …") and as "c/o …" in the Requests list, and certificates can print it with {{ care_of }} and {{ care_of_address }}.'],
+            ['type' => 'new', 'module' => 'Citizens', 'text' => 'Citizens list: a "Re-verify due" count card and a Voter verification filter (Verified current / Expired) show which voters must be checked against the COMELEC list. The citizen profile shows until when the verification is good, or "Expired — re-verify".'],
             ['type' => 'fixed', 'module' => 'Roles', 'text' => 'Document Types (Issue) no longer lists types that were deleted (they showed as a number). Types are listed by name, and inactive types are marked "inactive — not offered on requests".'],
         ],
     ],

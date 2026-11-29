@@ -48,7 +48,7 @@
     </div>
 </div>
 
-@php $range = request('range', request('date_start') || request('date_end') ? 'custom' : ''); @endphp
+@php $range = $range ?? 'today'; @endphp
 
 {{-- Filter + Actions + Table --}}
 <div class="card mb-5">
@@ -72,11 +72,9 @@
             <div class="w-40">
                 <label class="form-label text-xs mb-1">Date Issued</label>
                 <select name="range" id="range-select" class="form-select text-sm py-1.5" onchange="toggleCustomRange()">
-                    <option value=""      {{ $range === ''      ? 'selected' : '' }}>All Time</option>
-                    <option value="today" {{ $range === 'today' ? 'selected' : '' }}>Today</option>
-                    <option value="week"  {{ $range === 'week'  ? 'selected' : '' }}>This Week</option>
-                    <option value="month" {{ $range === 'month' ? 'selected' : '' }}>This Month</option>
-                    <option value="custom"{{ $range === 'custom'? 'selected' : '' }}>Custom Range</option>
+                    @foreach(['today' => 'Today', 'yesterday' => 'Yesterday', 'week' => 'Last 7 days', 'month' => 'This month', 'custom' => 'Custom range', 'all' => 'All time'] as $val => $label)
+                    <option value="{{ $val }}" {{ $range === $val ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
                 </select>
             </div>
             <div id="custom-range" class="flex items-end gap-2 {{ $range === 'custom' ? '' : 'hidden' }}">
@@ -93,7 +91,7 @@
                 <button type="submit" class="btn bg-primary text-white text-sm py-1.5 px-4">
                     <i class="mgc_search_line me-1"></i> Filter
                 </button>
-                @if(request()->hasAny(['search','address','range','date_start','date_end']))
+                @if(request()->hasAny(['search','address','date_start','date_end']) || $range !== 'today')
                 <a href="{{ route('citizens.ids.index') }}"
                    class="btn border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 text-sm py-1.5 px-3">Clear</a>
                 @endif
