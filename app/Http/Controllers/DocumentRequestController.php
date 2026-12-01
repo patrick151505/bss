@@ -314,7 +314,7 @@ class DocumentRequestController extends Controller
             ? $types->firstWhere('id', (int) $request->type)
             : null;
 
-        $purposes = DocumentPurpose::active()->orderBy('sort_order')->orderBy('name')->get();
+        $purposes = DocumentPurpose::active()->ordered()->get();
 
         // Allows deep-linking from the citizen list straight into a request
         // for that person.

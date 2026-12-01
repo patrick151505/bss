@@ -26,6 +26,7 @@ return [
         'changes' => [
             ['type' => 'new', 'module' => 'Citizens', 'text' => 'Import CSV: download a template, fill it in Excel or Google Sheets and upload it to add many citizens at once. Every row is checked first (missing details, wrong zone, people already recorded), and only the rows that pass are imported. Households and photos are added afterwards.'],
             ['type' => 'improved', 'module' => 'Citizens', 'text' => 'Citizens list: people who are not yet in a household now show a red "Not assigned" label in the Household column instead of a blank dash.'],
+            ['type' => 'new', 'module' => 'Documents', 'text' => 'Purposes page (Document Types → Purposes): add, rename, hide or delete the purposes offered on New Request and the kiosk, and see how often each was used. The list is sorted A–Z, or switch to Manual and drag the rows into any order. Renaming can also fix the spelling on past requests.'],
             ['type' => 'new', 'module' => 'Documents', 'text' => 'The Remarks typed on a new request can now be printed on the document: put {{ remarks }} in the document type\'s template. Without it, Remarks stay an office-only note.'],
             ['type' => 'new', 'module' => 'Roles', 'text' => 'New Citizens permission "import" decides who can import citizens from a CSV file.'],
         ],

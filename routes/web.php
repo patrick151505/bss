@@ -542,6 +542,20 @@ Route::middleware('auth')->group(function () {
             ->middleware('can:documents.delete')
             ->name('templates.destroy');
 
+        // Purposes (the Purpose list on New Request / kiosk). Not in the side
+        // navigation: opened from the Document Types page.
+        Route::get('purposes', [\App\Http\Controllers\DocumentPurposeController::class, 'index'])->name('purposes.index');
+        Route::post('purposes', [\App\Http\Controllers\DocumentPurposeController::class, 'store'])
+            ->middleware('can:documents.create')->name('purposes.store');
+        Route::middleware('can:documents.edit')->group(function () {
+            Route::put('purposes/{purpose}',          [\App\Http\Controllers\DocumentPurposeController::class, 'update'])->name('purposes.update');
+            Route::patch('purposes/{purpose}/toggle', [\App\Http\Controllers\DocumentPurposeController::class, 'toggle'])->name('purposes.toggle');
+            Route::patch('purposes/sort-mode',        [\App\Http\Controllers\DocumentPurposeController::class, 'sortMode'])->name('purposes.sort-mode');
+            Route::patch('purposes/reorder',          [\App\Http\Controllers\DocumentPurposeController::class, 'reorder'])->name('purposes.reorder');
+        });
+        Route::delete('purposes/{purpose}', [\App\Http\Controllers\DocumentPurposeController::class, 'destroy'])
+            ->middleware('can:documents.delete')->name('purposes.destroy');
+
         // Document Types (CMS setup)
         Route::get('types',                         [DocumentTypeController::class, 'index'])->name('types.index');
         Route::get('types/samples',                 [DocumentTypeController::class, 'samples'])->name('types.samples');

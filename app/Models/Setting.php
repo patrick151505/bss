@@ -34,6 +34,7 @@ class Setting extends Model
         'income_enabled',
         'poverty_threshold',
         'citizen_field_rules',
+        'purpose_sort',
     ];
 
     protected $casts = [

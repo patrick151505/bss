@@ -98,7 +98,7 @@ class KioskController extends Controller
             'pending_update' => \App\Models\CitizenUpdateRequest::where('citizen_id', $citizen->id)->where('status', 'pending')
                 ->latest()->value('created_at')?->format('M d, Y'),
             'types' => $types->map(fn(DocumentType $t) => $this->typeFor($t, $citizen, $waiting[$t->id] ?? null))->values(),
-            'purposes' => DocumentPurpose::active()->orderBy('sort_order')->orderBy('name')->limit(12)->pluck('name'),
+            'purposes' => DocumentPurpose::active()->ordered()->limit(12)->pluck('name'),
             'events'   => $this->eventsFor($citizen),
         ] + ($testCode ? ['code' => $testCode] : []));
     }
