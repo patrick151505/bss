@@ -315,6 +315,8 @@ class DocumentRequest extends Model
             'or_number'    => $request?->or_number ?? '',
             'doc_number'   => $request?->control_number ?? '',
             'purpose'      => $request?->purpose ?? '',
+            // The Remarks box on New Request (line breaks kept, HTML shown as text).
+            'remarks'      => $request?->remarks ? nl2br(e($request->remarks)) : '',
 
             // ── Walk-ins: the resident the request is "care of" ──────
             'care_of'         => $request?->care_of_citizen_id ? ($request->careOf?->full_name ?? '') : '',

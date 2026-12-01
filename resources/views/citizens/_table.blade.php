@@ -332,7 +332,10 @@
                                     </div>
                                 </div>
                             @else
-                                <span class="text-xs text-gray-300 dark:text-gray-600">—</span>
+                                <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-[11px] font-medium bg-red-600 text-white"
+                                      title="This person is not yet in a household">
+                                    <i class="mgc_home_3_line text-xs"></i>Not assigned
+                                </span>
                             @endif
                         </td>
 

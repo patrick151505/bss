@@ -19,7 +19,8 @@ class PermissionSeeder extends Seeder
             // without granting the ability to remove them from circulation.
             // hold = place/lift a hold that blocks document issuance.
             // approve = set approval status; tag = assign tags; demographics = dashboard.
-            'citizens'      => ['view', 'create', 'edit', 'approve', 'tag', 'export', 'archive', 'restore', 'hold', 'demographics'],
+            // import = add many citizens at once from a CSV file.
+            'citizens'      => ['view', 'create', 'edit', 'approve', 'tag', 'export', 'import', 'archive', 'restore', 'hold', 'demographics'],
             // Barangay ID cards: generate = issue a card; signature = add/remove
             // the signature; template = the ID Template designer.
             'citizen_ids'   => ['view', 'generate', 'print', 'signature', 'template'],

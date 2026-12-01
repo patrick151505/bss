@@ -19,6 +19,19 @@
 return [
 
     [
+        'version' => '3.9',
+        'date'    => '2026-12-01',
+        'title'   => 'Import citizens from a CSV file',
+        'summary' => 'Add many residents at once from a spreadsheet, checked row by row before anything is saved.',
+        'changes' => [
+            ['type' => 'new', 'module' => 'Citizens', 'text' => 'Import CSV: download a template, fill it in Excel or Google Sheets and upload it to add many citizens at once. Every row is checked first (missing details, wrong zone, people already recorded), and only the rows that pass are imported. Households and photos are added afterwards.'],
+            ['type' => 'improved', 'module' => 'Citizens', 'text' => 'Citizens list: people who are not yet in a household now show a red "Not assigned" label in the Household column instead of a blank dash.'],
+            ['type' => 'new', 'module' => 'Documents', 'text' => 'The Remarks typed on a new request can now be printed on the document: put {{ remarks }} in the document type\'s template. Without it, Remarks stay an office-only note.'],
+            ['type' => 'new', 'module' => 'Roles', 'text' => 'New Citizens permission "import" decides who can import citizens from a CSV file.'],
+        ],
+    ],
+
+    [
         'version' => '3.8',
         'date'    => '2026-11-29',
         'title'   => 'Barangay IDs open on today',

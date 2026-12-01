@@ -403,6 +403,10 @@
                 <label class="form-label text-sm">Remarks</label>
                 <textarea name="remarks" rows="2" class="form-input"
                           placeholder="Any notes about this request… (optional)">{{ old('remarks') }}</textarea>
+                <p class="text-xs text-gray-400 mt-1">
+                    Only for the office, unless the document type's template has
+                    <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">&#123;&#123; remarks &#125;&#125;</code>, which prints it on the document.
+                </p>
 
                 <div class="flex gap-3 pt-4">
                     <a href="{{ route('documents.requests.index') }}"

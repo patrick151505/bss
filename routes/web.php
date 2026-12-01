@@ -114,6 +114,16 @@ Route::middleware('auth')->group(function () {
 
     Route::post('citizens/export', [CitizenController::class, 'export'])->middleware('can:citizens.export')->name('citizens.export');
 
+    // Import citizens from a CSV file (declared before "citizens/{citizen}").
+    Route::middleware('can:citizens.import')->prefix('citizens/import')->name('citizens.import.')->group(function () {
+        Route::get('/',                [\App\Http\Controllers\CitizenImportController::class, 'form'])->name('form');
+        Route::get('template',         [\App\Http\Controllers\CitizenImportController::class, 'template'])->name('template');
+        Route::post('/',               [\App\Http\Controllers\CitizenImportController::class, 'upload'])->name('upload');
+        Route::get('{token}',          [\App\Http\Controllers\CitizenImportController::class, 'review'])->name('review');
+        Route::post('{token}',         [\App\Http\Controllers\CitizenImportController::class, 'import'])->name('run');
+        Route::post('{token}/cancel',  [\App\Http\Controllers\CitizenImportController::class, 'cancel'])->name('cancel');
+    });
+
     // These lookups all return resident PII, so they require citizens.view —
     // being merely signed in is not enough.
     Route::get('citizens/demographics', [CitizenController::class, 'demographics'])

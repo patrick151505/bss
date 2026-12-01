@@ -139,7 +139,8 @@
                         'updated'      => ['bg-primary/15 text-primary',   'mgc_edit_line'],
                         'deleted'      => ['bg-danger/15 text-danger',     'mgc_delete_2_line'],
                         'exported'     => ['bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400', 'mgc_file_download_line'],
-                        'tags_updated' => ['bg-warning/15 text-warning',   'mgc_tag_line'],
+                        'imported'     => ['bg-success/15 text-success',   'mgc_file_upload_line'],
+                        'tags_updated' =>['bg-warning/15 text-warning',   'mgc_tag_line'],
                         default        => ['bg-gray-100 text-gray-500',    'mgc_information_line'],
                     };
                     $props = $log->properties ?? [];

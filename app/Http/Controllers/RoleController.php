@@ -95,7 +95,7 @@ class RoleController extends Controller
     ];
 
     /** Checkbox order within a row: view first, delete last. */
-    const ACTION_ORDER = [1 => 'view', 'create', 'generate', 'print', 'edit', 'reset', 'approve', 'tag', 'signature', 'template', 'stock', 'export', 'archive', 'restore', 'hold', 'income', 'demographics', 'fees', 'void', 'use', 'delete'];
+    const ACTION_ORDER = [1 => 'view', 'create', 'generate', 'print', 'edit', 'reset', 'approve', 'tag', 'signature', 'template', 'stock', 'export', 'import', 'archive', 'restore', 'hold', 'income', 'demographics', 'fees', 'void', 'use', 'delete'];
 
     /** Short hints shown next to actions whose meaning isn't obvious. */
     public static function actionHint(string $permission): ?string
@@ -105,6 +105,7 @@ class RoleController extends Controller
             'citizens.tag'               => 'assign tags to a citizen',
             'citizens.archive'           => 'set inactive',
             'citizens.hold'              => 'place or lift a hold that blocks documents',
+            'citizens.import'            => 'add many citizens at once from a CSV file',
             'citizens.demographics'      => 'Demographics dashboard',
             'citizen_ids.generate'       => 'issue a new ID card',
             'citizen_ids.signature'      => 'add or remove the signature on an ID',

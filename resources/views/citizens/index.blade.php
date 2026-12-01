@@ -100,6 +100,12 @@
                 <i class="mgc_file_download_line me-1"></i> Export
             </button>
             @endcan
+            @can('citizens.import')
+            <a href="{{ route('citizens.import.form') }}"
+               class="btn whitespace-nowrap px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300">
+                <i class="mgc_file_upload_line me-1"></i> Import CSV
+            </a>
+            @endcan
             @can('citizens.create')
             <a href="{{ route('citizens.create') }}"
                class="btn whitespace-nowrap px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm bg-primary text-white">
