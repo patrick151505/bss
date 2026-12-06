@@ -28,20 +28,7 @@ class HealthCheckupController extends Controller
 {
     public function index(Request $request)
     {
-        // Date range: Today / 1 week / 1 month, or Custom (From–To).
-        [$from, $to, $period] = $this->dateRange($request);
-
-        $q = HealthCheckup::with(['citizen:id,fname,mname,lname,suffix,bday,gender,profile', 'medicines'])
-            ->search($request->search)
-            ->when($request->type, fn($q, $t) => $q->where('checkup_type', $t))
-            ->when($from, fn($q, $d) => $q->whereDate('checked_at', '>=', $d))
-            ->when($to, fn($q, $d) => $q->whereDate('checked_at', '<=', $d))
-            ->when($request->flag === 'high_bp', fn($q) => $q->whereRaw(HealthCheckup::HIGH_BP_SQL))
-            ->when($request->flag === 'fever', fn($q) => $q->where('temperature', '>=', 37.5))
-            ->when($request->flag === 'high_sugar', fn($q) => $q->where(fn($w) => $w
-                ->where(fn($x) => $x->where('sugar_fasting', true)->where('blood_sugar', '>=', 126))
-                ->orWhere(fn($x) => $x->where('sugar_fasting', false)->where('blood_sugar', '>=', 200))))
-            ->when($request->flag === 'follow_up', fn($q) => $q->whereDate('follow_up_on', '>=', today()));
+        [$q, $from, $to, $period] = $this->filtered($request);
 
         $checkups = $request->flag === 'follow_up'
             ? $q->orderBy('follow_up_on')->paginate(20)->withQueryString()
@@ -61,6 +48,97 @@ class HealthCheckupController extends Controller
             ->unique(fn ($n) => mb_strtolower($n))->values();
 
         return view('health.index', compact('checkups', 'stats', 'types', 'from', 'to', 'period'));
+    }
+
+    /** The check-up list with its filters (search, type, dates, flag) as a printable page / PDF. */
+    public function listPrint(Request $request)
+    {
+        [$q, $from, $to, $period] = $this->filtered($request);
+        $checkups = $this->ordered($request, $q)->get();
+        ActivityLog::record('printed', 'HealthCheckup', null, 'Printed the check-up list (' . $checkups->count() . ' check-ups)', $this->filterProps($request, $from, $to));
+        return view('health.list-print', [
+            'checkups' => $checkups, 'from' => $from, 'to' => $to,
+            'filterText' => $this->filterText($request, $from, $to),
+            'settings' => \App\Models\Setting::instance(),
+        ]);
+    }
+
+    /** The check-up list with its filters as a CSV (opens in Excel). */
+    public function listCsv(Request $request)
+    {
+        [$q, $from, $to] = $this->filtered($request);
+        $q = $this->ordered($request, $q);
+        ActivityLog::record('exported', 'HealthCheckup', null, 'Exported the check-up list to CSV', $this->filterProps($request, $from, $to));
+        $flag = fn ($f) => $f ? $f[0] : '';
+
+        return response()->streamDownload(function () use ($q, $flag) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");   // UTF-8 BOM so Excel shows ñ and ° correctly
+            fputcsv($out, ['Date', 'Time', 'Patient', 'Resident / walk-in', 'Age', 'Sex', 'Zone', 'Type of check-up',
+                'Blood pressure', 'BP reading', 'Temperature (°C)', 'Temp reading', 'Pulse', 'Resp. rate', 'O2 sat (%)',
+                'Blood sugar (mg/dL)', 'Sugar test', 'Sugar reading', 'Weight (kg)', 'Height (cm)', 'BMI', 'BMI reading',
+                'Complaint', 'Findings', 'Advice / treatment', 'Referred to', 'Follow-up', 'Medicines given', 'Prescription', 'Attended by']);
+            $q->chunk(500, function ($rows) use ($out, $flag) {
+                foreach ($rows as $c) {
+                    fputcsv($out, [
+                        $c->checked_at?->format('M d, Y'), $c->checked_at?->format('g:i A'),
+                        $c->patientName(), $c->isWalkIn() ? 'Walk-in' : 'Resident', $c->patientAge(), $c->patientSex(),
+                        $c->citizen?->addressZone?->description ?? '', $c->checkup_type,
+                        $c->bloodPressure(), $flag($c->bpFlag()), $c->temperature, $flag($c->tempFlag()), $c->pulse, $c->resp_rate, $c->o2_sat,
+                        $c->blood_sugar, $c->blood_sugar ? ($c->sugar_fasting ? 'Fasting' : 'Random') : '', $flag($c->sugarFlag()),
+                        $c->weight_kg, $c->height_cm, $c->bmi(), $flag($c->bmiFlag()),
+                        $c->complaint, $c->findings, $c->advice, $c->referred_to, $c->follow_up_on?->format('M d, Y'),
+                        $c->medicines->map(fn ($m) => trim("{$m->name} {$m->quantity} " . ($m->unit ?? '')))->implode('; '),
+                        $c->prescriptions->map(fn ($r) => trim($r->medicine . ' ' . $r->quantity))->implode('; '),
+                        $c->attended_by,
+                    ]);
+                }
+            });
+            fclose($out);
+        }, 'health-checkups-' . now()->format('Y-m-d') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** The index query with every list filter applied. Returns [query, from, to, period]. */
+    private function filtered(Request $request): array
+    {
+        // Date range: Today / 1 week / 1 month, or Custom (From–To).
+        [$from, $to, $period] = $this->dateRange($request);
+
+        $q = HealthCheckup::with(['citizen:id,fname,mname,lname,suffix,bday,gender,profile,address', 'citizen.addressZone:id,description', 'medicines', 'prescriptions'])
+            ->search($request->search)
+            ->when($request->type, fn($q, $t) => $q->where('checkup_type', $t))
+            ->when($from, fn($q, $d) => $q->whereDate('checked_at', '>=', $d))
+            ->when($to, fn($q, $d) => $q->whereDate('checked_at', '<=', $d))
+            ->when($request->flag === 'high_bp', fn($q) => $q->whereRaw(HealthCheckup::HIGH_BP_SQL))
+            ->when($request->flag === 'fever', fn($q) => $q->where('temperature', '>=', 37.5))
+            ->when($request->flag === 'high_sugar', fn($q) => $q->where(fn($w) => $w
+                ->where(fn($x) => $x->where('sugar_fasting', true)->where('blood_sugar', '>=', 126))
+                ->orWhere(fn($x) => $x->where('sugar_fasting', false)->where('blood_sugar', '>=', 200))))
+            ->when($request->flag === 'follow_up', fn($q) => $q->whereDate('follow_up_on', '>=', today()));
+
+        return [$q, $from, $to, $period];
+    }
+
+    private function ordered(Request $request, $q)
+    {
+        return $request->flag === 'follow_up' ? $q->orderBy('follow_up_on') : $q->orderByDesc('checked_at');
+    }
+
+    /** "High blood pressure · Prenatal check-up · Jun 01 – Jun 30, 2026" for printouts. */
+    private function filterText(Request $request, ?string $from, ?string $to): string
+    {
+        $flags = ['high_bp' => 'High blood pressure', 'fever' => 'Fever', 'high_sugar' => 'High blood sugar', 'follow_up' => 'Upcoming follow-ups'];
+        return collect([
+            $flags[$request->flag] ?? null,
+            $request->type,
+            $request->filled('search') ? 'Search: "' . $request->search . '"' : null,
+            ($from || $to) ? ($from ? date('M d, Y', strtotime($from)) : 'Start') . ' – ' . ($to ? date('M d, Y', strtotime($to)) : 'Today') : 'All dates',
+        ])->filter()->implode(' · ');
+    }
+
+    private function filterProps(Request $request, ?string $from, ?string $to): array
+    {
+        return array_filter(['search' => $request->search, 'type' => $request->type, 'flag' => $request->flag, 'from' => $from, 'to' => $to]);
     }
 
     /**

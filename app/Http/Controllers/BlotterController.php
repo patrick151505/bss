@@ -14,17 +14,7 @@ class BlotterController extends Controller
     public function index(Request $request)
     {
         $query = Blotter::with('parties')
-            ->when($request->search, function ($q, $v) {
-                $q->where(function ($q) use ($v) {
-                    $q->where('blotter_no', 'like', "%{$v}%")
-                      ->orWhere('incident_location', 'like', "%{$v}%")
-                      ->orWhereHas('parties', fn($p) => $p->where('name', 'like', "%{$v}%"));
-                });
-            })
-            ->when($request->status, fn($q, $v) => $q->where('status', $v))
-            ->when($request->type,   fn($q, $v) => $q->where('type',   $v))
-            ->when($request->date_from, fn($q, $v) => $q->where('filed_date', '>=', $v))
-            ->when($request->date_to,   fn($q, $v) => $q->where('filed_date', '<=', $v))
+            ->listFilters($request)
             ->orderByDesc('filed_date')
             ->orderByDesc('id');
 

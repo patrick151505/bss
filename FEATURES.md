@@ -190,9 +190,10 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - **Case actions**: hearings, summons, mediation, conciliation, investigation and others, each with schedule, venue, who conducted it, attendance of both sides, notes, photos and outcome. Changes to an action are kept as a version history.
 - **Print** the blotter report on the barangay's official paper (letterhead chosen in Settings).
 - **Hold a party from the case**: a complainant or respondent linked to a citizen record can be put on hold (or the hold lifted) right on the case page, blocking them from being issued documents. The reason is filled in with the case number and can be edited. The hold shows on the case and in the citizen's Hold History with a link back to the case, and both histories record it.
-- Search and filter the case list.
+- Search and filter the case list. **Print / PDF and Export CSV** of the list as filtered: case no., dates, type, location, complainants, respondents, status (settled date, referred to), days open or to settle, number of actions and the last one, attending officer, narrative and remarks.
+- **Reports** (Blotter → Reports): this month, last month, this quarter, this year or custom dates filed, with zone (where a party lives) and type filters. Shows cases filed, still open, settled, referred, dismissed, closed, settlement rate and average days to settle; by status; by type; per zone (a case with parties from two zones counts in both, cases with only non-residents are listed apart); **open cases waiting** (all open cases by days since filing: 15 or less, 16 to 30, 31 to 60, more than 60); hearings and other actions by outcome; **people named in more than one case**; per month. Print / PDF (Prepared by / Noted by the Punong Barangay) or Export CSV. Printing and exporting are recorded in the Activity Logs.
 
-**Roles:** view and print (all roles); add and edit (Staff, Super Admin); delete (Super Admin); placing or lifting a hold needs the citizens *hold* permission (Super Admin by default).
+**Roles:** view, print and reports (all roles); add and edit (Staff, Super Admin); delete (Super Admin); placing or lifting a hold needs the citizens *hold* permission (Super Admin by default).
 
 **Status: Complete**
 
@@ -230,6 +231,8 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - **Print** a check-up record: patient details, vital signs with their flags, consultation notes, medicines given, and signature lines for the health worker and the patient. It prints on the paper chosen in Settings → Print Paper (or the plain barangay header).
 - **Check-up page**: the readings with their flags, the medicines given, and the patient's other check-ups so changes in BP, weight and so on can be compared.
 - List with counts for today, this month, high BP this month and follow-ups in the next 7 days (click a count to filter). You can search, filter by date, or show only high BP, fever, high blood sugar or upcoming follow-ups.
+- **Print / PDF and Export CSV** on the check-up list, using the filters on screen (search, type, date, flag): one line per check-up with date, patient, age / sex, zone, type, BP, temperature, blood sugar and BMI with their readings, complaint and findings, medicines, follow-up and referral. The CSV also has pulse, respiratory rate, oxygen, weight, height, advice, prescription and attended by. Use "Save as PDF" in the print window for a PDF.
+- **Reports** (Health → Reports): this month, last month, this quarter, this year or custom dates, with zone and type of check-up filters. Shows check-ups, patients (each counted once), residents and walk-ins, medicines given and referrals; patients by sex and age (0 to 4, 5 to 17, 18 to 59, 60+); type of check-up; per zone with high BP, fever and high sugar; readings that need attention (high BP, elevated BP, fever, high / above normal / low blood sugar, low oxygen, underweight, overweight, obese); medicines given (quantity and patients); per month; seniors, children and follow-ups. Print / PDF with Prepared by / Noted by, or Export CSV. Printing and exporting are recorded in the Activity Logs.
 - Citizen profile: a **Health** tab with all their check-ups and a "New check-up" button. Check-ups also appear in **All Transactions** on the Citizens page.
 - Every change is recorded in the Activity Logs.
 

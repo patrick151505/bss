@@ -128,6 +128,37 @@ class Blotter extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    // ── Scopes ─────────────────────────────────────────────────────
+
+    /** The case-list filters (search, status, type, filed date from / to), shared by the list, its print and its CSV. */
+    public function scopeListFilters($q, \Illuminate\Http\Request $request)
+    {
+        return $q
+            ->when($request->search, function ($q, $v) {
+                $q->where(function ($q) use ($v) {
+                    $q->where('blotter_no', 'like', "%{$v}%")
+                      ->orWhere('incident_location', 'like', "%{$v}%")
+                      ->orWhereHas('parties', fn($p) => $p->where('name', 'like', "%{$v}%"));
+                });
+            })
+            ->when($request->status, fn($q, $v) => $q->where('status', $v))
+            ->when($request->type,   fn($q, $v) => $q->where('type',   $v))
+            ->when($request->date_from, fn($q, $v) => $q->where('filed_date', '>=', $v))
+            ->when($request->date_to,   fn($q, $v) => $q->where('filed_date', '<=', $v));
+    }
+
+    /** Days from filing until settled / today (still open). */
+    public function ageInDays(): ?int
+    {
+        if (! $this->filed_date) return null;
+        return (int) $this->filed_date->diffInDays($this->settled_date ?? today());
+    }
+
+    public function isOpen(): bool
+    {
+        return in_array($this->status, ['filed', 'ongoing'], true);
+    }
+
     // ── Helpers ────────────────────────────────────────────────────
 
     /** Comma-separated names for a given role, falling back to the old single column. */

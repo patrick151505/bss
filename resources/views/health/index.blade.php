@@ -42,9 +42,14 @@
     <div class="card-header">
         <div class="flex justify-between items-center">
             <h4 class="card-title">Check-ups</h4>
-            @can('health.create')
-            <a href="{{ route('health.create') }}" class="btn bg-primary text-white"><i class="mgc_add_line me-1"></i>New check-up</a>
-            @endcan
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('health.list.print', request()->except('page')) }}" target="_blank" class="btn bg-dark/25 text-slate-900 dark:text-slate-200 hover:bg-dark hover:text-white" title="Print the list as filtered, or save it as PDF"><i class="mgc_print_line me-1"></i>Print / PDF</a>
+                <a href="{{ route('health.list.csv', request()->except('page')) }}" class="btn bg-success/25 text-success hover:bg-success hover:text-white" title="Download the list as filtered (opens in Excel)"><i class="mgc_file_download_line me-1"></i>Export CSV</a>
+                <a href="{{ route('health.reports') }}" class="btn bg-info/25 text-info hover:bg-info hover:text-white"><i class="mgc_chart_bar_line me-1"></i>Reports</a>
+                @can('health.create')
+                <a href="{{ route('health.create') }}" class="btn bg-primary text-white"><i class="mgc_add_line me-1"></i>New check-up</a>
+                @endcan
+            </div>
         </div>
     </div>
 

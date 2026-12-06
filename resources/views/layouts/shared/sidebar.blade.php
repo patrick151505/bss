@@ -146,11 +146,20 @@
             @endif
 
             @can('blotter.view')
-            <li class="menu-item {{ request()->routeIs('blotters.*') ? 'active' : '' }}">
-                <a href="{{ route('blotters.index') }}" class="menu-link">
+            <li class="menu-item {{ request()->routeIs('blotters.*') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
                     <span class="menu-icon"><i class="mgc_document_2_line"></i></span>
                     <span class="menu-text">Blotter</span>
+                    <span class="menu-arrow"></span>
                 </a>
+                <ul class="sub-menu {{ request()->routeIs('blotters.*') ? '' : 'hidden' }}">
+                    <li class="menu-item {{ request()->routeIs('blotters.*') && ! request()->routeIs('blotters.reports*') ? 'active' : '' }}">
+                        <a href="{{ route('blotters.index') }}" class="menu-link"><span class="menu-text">Cases</span></a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('blotters.reports*') ? 'active' : '' }}">
+                        <a href="{{ route('blotters.reports') }}" class="menu-link"><span class="menu-text">Reports</span></a>
+                    </li>
+                </ul>
             </li>
             @endcan
 
@@ -168,11 +177,20 @@
             @endif
 
             @can('health.view')
-            <li class="menu-item {{ request()->routeIs('health.*') ? 'active' : '' }}">
-                <a href="{{ route('health.index') }}" class="menu-link">
+            <li class="menu-item {{ request()->routeIs('health.*') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
                     <span class="menu-icon"><i class="mgc_heartbeat_line"></i></span>
                     <span class="menu-text">Health</span>
+                    <span class="menu-arrow"></span>
                 </a>
+                <ul class="sub-menu {{ request()->routeIs('health.*') ? '' : 'hidden' }}">
+                    <li class="menu-item {{ request()->routeIs('health.*') && ! request()->routeIs('health.reports*') ? 'active' : '' }}">
+                        <a href="{{ route('health.index') }}" class="menu-link"><span class="menu-text">Check-ups</span></a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('health.reports*') ? 'active' : '' }}">
+                        <a href="{{ route('health.reports') }}" class="menu-link"><span class="menu-text">Reports</span></a>
+                    </li>
+                </ul>
             </li>
             @endcan
 
