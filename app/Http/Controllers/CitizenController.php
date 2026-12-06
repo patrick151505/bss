@@ -502,6 +502,7 @@ class CitizenController extends Controller
 
         // Settings → Citizen Fields decides what else is required / unique.
         $rules = \App\Support\CitizenFieldRules::apply($rules) + \App\Support\CitizenCustomFields::rules();
+        $this->staySinceBirth($request);
         $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
 
         // A renter who will head a new household must name the house owner.
@@ -553,7 +554,8 @@ class CitizenController extends Controller
             'lot'               => $request->lot,
             'phase'             => $request->phase,
             'complete_address'  => $request->complete_address,
-            'year_stay'         => $request->year_stay . '-01',
+            'year_stay'         => $request->year_stay ? $request->year_stay . '-01' : null,
+            'stay_since_birth'  => $request->boolean('stay_since_birth'),
             'owner_status'      => $request->owner_status,
             'house_owner_name'  => $request->owner_status == 0 ? (trim((string) $request->house_owner_name) ?: null) : null,
             'contact'           => $request->contact,
@@ -777,6 +779,18 @@ class CitizenController extends Controller
         return $pdf->download($file . '.pdf');
     }
 
+    /** "Since birth" ticked: Month / Year of Stay is the birth month (also re-applied on save by the model). */
+    private function staySinceBirth(Request $request): void
+    {
+        if ($request->boolean('stay_since_birth') && $request->filled('bday')) {
+            try {
+                $request->merge(['year_stay' => \Carbon\Carbon::parse($request->bday)->format('Y-m')]);
+            } catch (\Throwable) {
+                // a bad birthday is reported by the bday rule
+            }
+        }
+    }
+
     private function safeDecrypt(?string $value): ?string
     {
         if (empty($value)) return $value;
@@ -896,6 +910,7 @@ class CitizenController extends Controller
         ];
 
         $rules = \App\Support\CitizenFieldRules::apply($rules, 'citizen', $citizen) + \App\Support\CitizenCustomFields::rules();
+        $this->staySinceBirth($request);
         $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
 
         // A renter who will head a new household must name the house owner.
@@ -951,7 +966,8 @@ class CitizenController extends Controller
             'lot'             => $request->lot,
             'phase'           => $request->phase,
             'complete_address'=> $request->complete_address,
-            'year_stay'       => $request->year_stay . '-01',
+            'year_stay'       => $request->year_stay ? $request->year_stay . '-01' : null,
+            'stay_since_birth' => $request->boolean('stay_since_birth'),
             'owner_status'    => $request->owner_status,
             'house_owner_name' => $request->owner_status == 0 ? (trim((string) $request->house_owner_name) ?: null) : null,
             'contact'         => $request->contact,
@@ -1711,7 +1727,8 @@ class CitizenController extends Controller
             'lot'               => $household->lot,
             'phase'             => null,
             'complete_address'  => $household->completeAdress,
-            'year_stay'         => now()->format('Y-m') . '-01',
+            'year_stay'         => \Carbon\Carbon::parse($request->bday)->format('Y-m') . '-01',
+            'stay_since_birth'  => true,                 // a minor has lived here since birth
             'owner_status'      => 0,
             'voters'            => 0,
             'pricinct_no'       => null,

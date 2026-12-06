@@ -181,6 +181,7 @@
                         <p class="text-xs text-gray-400 uppercase font-medium mb-0.5">Year / Month of Stay</p>
                         <p class="text-sm font-medium text-gray-800 dark:text-gray-200">
                             {{ $citizen->year_stay ? $citizen->year_stay->format('F Y') : '—' }}
+                            @if($citizen->stay_since_birth)<span class="text-gray-400 text-xs">(since birth)</span>@endif
                         </p>
                     </div>
 

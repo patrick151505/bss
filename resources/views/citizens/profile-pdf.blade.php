@@ -132,7 +132,7 @@
         @endif
     </tr>
     <tr>
-        <td class="k">Resident since</td><td class="v">{{ $citizen->year_stay ? $citizen->year_stay->format('F Y') : '—' }}</td>
+        <td class="k">Resident since</td><td class="v">{{ $citizen->year_stay ? $citizen->year_stay->format('F Y') : '—' }}@if($citizen->stay_since_birth) (since birth)@endif</td>
         <td class="k">Owner status</td><td class="v">{{ $citizen->owner_status ? 'Owner' : 'Renter / Others' }}@if(! $citizen->owner_status && $citizen->house_owner_name) · Owner: {{ $citizen->house_owner_name }}@endif</td>
     </tr>
 </table>

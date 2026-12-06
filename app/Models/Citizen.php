@@ -46,6 +46,7 @@ class Citizen extends Model
         'lot',
         'phase',
         'year_stay',
+        'stay_since_birth',
         'date_created',
         'date_approved',
         'approval_status',
@@ -86,6 +87,7 @@ class Citizen extends Model
         'bday'              => 'date',
         'custom_fields'     => 'array',
         'year_stay'         => 'date',
+        'stay_since_birth'  => 'boolean',
         'date_created'      => 'datetime',
         'date_approved'     => 'datetime',
         'date_last_updated' => 'datetime',
@@ -362,6 +364,11 @@ class Citizen extends Model
         static::addGlobalScope(\App\Support\ZoneAccess::SCOPE, \App\Support\ZoneAccess::byZoneColumn('address'));
 
         static::saving(function (self $citizen) {
+            // "Since birth": Month / Year of Stay follows the birthday.
+            if ($citizen->stay_since_birth && $citizen->bday) {
+                $citizen->year_stay = $citizen->bday->copy()->startOfMonth();
+            }
+
             if ($citizen->qualifiesAsVerified()) {
                 $citizen->is_verify = 1;
                 $citizen->verified_at ??= now();

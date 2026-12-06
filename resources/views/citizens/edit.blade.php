@@ -320,11 +320,17 @@
 
                     <div>
                         <label class="form-label">Month / Year of Stay <span class="text-danger">*</span></label>
-                        <input type="month" name="year_stay"
+                        <input type="month" name="year_stay" id="year-stay" max="{{ now()->format('Y-m') }}"
                             value="{{ old('year_stay', $citizen->year_stay ? $citizen->year_stay->format('Y-m') : '') }}"
                             class="form-input @error('year_stay') border-danger @enderror" required>
+                        <label class="inline-flex items-center gap-2 mt-1.5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer">
+                            <input type="checkbox" name="stay_since_birth" id="stay-since-birth" value="1" class="form-checkbox rounded text-primary"
+                                @checked(old('stay_since_birth', $citizen->stay_since_birth))>
+                            Since birth <span class="text-gray-400">(follows the birthday)</span>
+                        </label>
                         @error('year_stay') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
+                    @include('citizens._stay-since-birth')
 
                     <div>
                         <label class="form-label">Owner Status <span class="text-danger">*</span></label>
