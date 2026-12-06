@@ -8,24 +8,9 @@
     $age       = $citizen->bday ? $citizen->bday->age : null;
     $isSenior  = $age >= 60;
 
-    // Address formatting (same logic as old controller)
+    // House / street / zone, then barangay, municipality and province (Settings).
     $zone = $citizen->addressZone;
-    if ($zone && $zone->is_subd == 1) {
-        $addrParts = [];
-        if ($citizen->blk)   $addrParts[] = 'Blk ' . $citizen->blk;
-        if ($citizen->lot)   $addrParts[] = 'Lot ' . $citizen->lot;
-        if ($citizen->phase) $addrParts[] = 'Phase ' . $citizen->phase;
-        $addrParts[] = $zone->description;
-        $fullAddress = implode(' ', $addrParts);
-    } elseif ($zone && $zone->is_subd == 2) {
-        $fullAddress = $citizen->full_address;
-    } else {
-        $addrParts = [];
-        if ($citizen->no)     $addrParts[] = $citizen->no;
-        if ($citizen->street) $addrParts[] = $citizen->street;
-        if ($zone)            $addrParts[] = $zone->description;
-        $fullAddress = implode(' ', array_filter($addrParts));
-    }
+    $fullAddress = collect([$citizen->full_address, $setting->locality()])->filter()->implode(', ');
 
     $approvalColor = match($citizen->approval_status) {
         1 => 'bg-success/15 text-success',
@@ -1118,7 +1103,13 @@
                     @endif
                 </div>
 
-                <div class="flex gap-2 mt-1 w-full">
+                <button type="button" data-fc-type="modal" data-fc-target="pdf-export-modal"
+                    class="btn bg-danger/25 text-danger hover:bg-danger hover:text-white text-sm w-full mt-1"
+                    title="Choose what to include, then download this profile as a PDF">
+                    <i class="mgc_pdf_line me-1"></i> Export PDF
+                </button>
+
+                <div class="flex gap-2 w-full">
                     @can('citizens.edit')
                     <a href="{{ route('citizens.edit', $citizen->id) }}"
                         class="btn bg-primary text-white flex-1 text-sm">
@@ -1425,6 +1416,46 @@
 </div>
 @can('citizens.hold')
 {{-- Place Hold modal --}}
+{{-- Export PDF: tick which cards go into the PDF --}}
+@php
+    $pdfSections = collect(\App\Http\Controllers\CitizenController::PDF_SECTIONS)
+        ->reject(fn ($label, $key) => ($key === 'custom' && ! \App\Support\CitizenCustomFields::forDisplay($citizen))
+            || ($key === 'tags' && $citizen->tags->isEmpty())
+            || ($key === 'notes' && ! $citizen->note));
+@endphp
+<div id="pdf-export-modal" class="fc-modal hidden w-full h-full fixed top-0 start-0 z-50">
+    <div class="fc-modal-open:opacity-100 fc-modal-open:duration-500 opacity-0 transition-all sm:max-w-md sm:w-full m-3 sm:mx-auto">
+        <form id="pdf-export-form" method="GET" action="{{ route('citizens.pdf', $citizen->id) }}" class="bg-white dark:bg-gray-800 rounded-xl shadow-lg">
+            <div class="flex justify-between items-center py-3 px-4 border-b dark:border-gray-700">
+                <h3 class="font-bold text-gray-800 dark:text-white"><i class="mgc_pdf_line me-1 text-danger"></i> Export PDF</h3>
+                <button type="button" data-fc-dismiss="modal"><i class="mgc_close_line text-xl text-gray-500 dark:text-gray-400"></i></button>
+            </div>
+            <div class="p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <p class="text-sm text-gray-600 dark:text-gray-300">Show in the PDF:</p>
+                    <div class="flex gap-3 text-xs">
+                        <button type="button" class="text-primary hover:underline" onclick="pdfTickAll(true)">All</button>
+                        <button type="button" class="text-primary hover:underline" onclick="pdfTickAll(false)">None</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    @foreach($pdfSections as $key => $label)
+                    <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/40 cursor-pointer">
+                        <input type="checkbox" name="sections[]" value="{{ $key }}" checked class="pdf-section form-checkbox rounded text-primary">
+                        <span class="text-sm text-gray-800 dark:text-gray-200">{{ $label }}</span>
+                    </label>
+                    @endforeach
+                </div>
+                <p class="text-xs text-gray-400 mt-3">The letterhead, name and citizen ID are always included. Your choice is remembered on this computer.</p>
+            </div>
+            <div class="flex justify-end gap-2 py-3 px-4 border-t dark:border-gray-700">
+                <button type="button" data-fc-dismiss="modal" class="btn bg-dark/25 text-slate-900 dark:text-slate-200 hover:bg-dark hover:text-white">Cancel</button>
+                <button type="submit" id="pdf-export-btn" class="btn bg-danger text-white"><i class="mgc_download_2_line me-1"></i> Download PDF</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div id="place-hold-modal" class="fc-modal hidden w-full h-full fixed top-0 start-0 z-50">
     <div class="fc-modal-open:opacity-100 fc-modal-open:duration-500 opacity-0 transition-all sm:max-w-lg sm:w-full m-3 sm:mx-auto">
         <form method="POST" action="{{ route('citizens.hold.store', $citizen->id) }}" class="bg-white dark:bg-gray-800 rounded-xl shadow-lg">
@@ -1506,6 +1537,29 @@
 
             panels.forEach(p => p.classList.toggle('hidden', p.id !== target));
         });
+    });
+})();
+</script>
+
+<script>
+// ── Export PDF checklist (choice remembered per computer) ─────────────
+(function () {
+    const KEY  = 'citizenPdfSections';
+    const form = document.getElementById('pdf-export-form');
+    if (!form) return;
+    const boxes = () => [...form.querySelectorAll('.pdf-section')];
+    const sync  = () => { document.getElementById('pdf-export-btn').disabled = !boxes().some(b => b.checked); };
+    try {
+        const off = JSON.parse(localStorage.getItem(KEY) || '[]');
+        boxes().forEach(b => { b.checked = !off.includes(b.value); });
+    } catch (e) {}
+    sync();
+    form.addEventListener('change', sync);
+    window.pdfTickAll = (on) => { boxes().forEach(b => { b.checked = on; }); sync(); };
+    form.addEventListener('submit', () => {
+        // Remember what was left out, so a section added later is ticked by default.
+        localStorage.setItem(KEY, JSON.stringify(boxes().filter(b => !b.checked).map(b => b.value)));
+        setTimeout(() => form.querySelector('[data-fc-dismiss]')?.click(), 300);
     });
 })();
 </script>

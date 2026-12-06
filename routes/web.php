@@ -154,6 +154,7 @@ Route::middleware('auth')->group(function () {
         Route::get('citizens/activity', [CitizenController::class, 'activity'])->name('citizens.activity');
         Route::get('citizens/{citizen}/quick-history', [CitizenController::class, 'quickHistory'])->name('citizens.quick-history');
         Route::get('citizens/{citizen}/detail', [CitizenController::class, 'detail'])->name('citizens.detail');
+        Route::get('citizens/{citizen}/pdf', [CitizenController::class, 'profilePdf'])->name('citizens.pdf');
     });
 
     // Registering a minor creates a citizen record.

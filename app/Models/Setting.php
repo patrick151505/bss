@@ -98,6 +98,13 @@ class Setting extends Model
         };
     }
 
+    /** "Barangay San Jose, Tagaytay City, Cavite": added after a resident's own address. */
+    public function locality(): string
+    {
+        return collect([$this->barangay_name, $this->municipality, $this->province])
+            ->map(fn ($v) => trim((string) $v))->filter()->implode(', ');
+    }
+
     public function fullAddress(): string
     {
         return collect([

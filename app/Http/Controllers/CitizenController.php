@@ -716,6 +716,67 @@ class CitizenController extends Controller
             ->get();
     }
 
+    /** Parts of the profile that can be put in the PDF (checklist before export). */
+    const PDF_SECTIONS = [
+        'photo'     => 'Photo',
+        'personal'  => 'Personal Information',
+        'address'   => 'Address & Residency',
+        'household' => 'Household',
+        'contact'   => 'Contact Information',
+        'emergency' => 'In Case of Emergency',
+        'custom'    => 'Additional Information',
+        'tags'      => 'Tags',
+        'notes'     => 'Notes',
+    ];
+
+    /** The citizen's profile (what the view page shows) as a downloadable PDF, with the parts ticked before export. */
+    public function profilePdf(Request $request, Citizen $citizen)
+    {
+        $show = array_values(array_intersect(array_keys(self::PDF_SECTIONS), (array) $request->input('sections', [])));
+        if (! $show) $show = array_keys(self::PDF_SECTIONS);
+
+        $citizen->load(['civilStatus', 'addressZone', 'approvalStatus', 'relation', 'tags', 'activeHold']);
+        foreach (['mname', 'bplace', 'contact', 'email', 'complete_address',
+                  'ic_email', 'ic_fullname', 'ic_contact', 'ic_address', 'ic_relationship'] as $field) {
+            $citizen->$field = $this->safeDecrypt($citizen->$field);
+        }
+
+        $family    = $citizen->familyId ? Family::with(['household.householdHead', 'head'])->find($citizen->familyId) : null;
+        $household = $family?->household;
+        $setting   = \App\Models\Setting::instance();
+
+        // Pictures go in as data URIs, so the PDF needs no web requests.
+        $image = function (?string $path) {
+            if (! $path) return null;
+            $file = storage_path('app/public/' . preg_replace('#^public/#', '', $path));
+            if (! is_file($file)) return null;
+            $mime = mime_content_type($file) ?: 'image/png';
+            return str_starts_with($mime, 'image/') ? 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($file)) : null;
+        };
+
+        $name = trim($citizen->lname . ', ' . $citizen->fname . ' ' . ($citizen->mname ?? '') . ' ' . ($citizen->suffix ?? ''));
+        $left = array_diff(array_keys(self::PDF_SECTIONS), $show);
+        ActivityLog::record('exported', 'Citizen', $citizen->id, "Exported the profile of {$name} to PDF"
+            . ($left ? ' (without ' . implode(', ', array_map(fn ($k) => self::PDF_SECTIONS[$k], $left)) . ')' : ''));
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('citizens.profile-pdf', [
+            'citizen'     => $citizen,
+            'family'      => $family,
+            'household'   => $household,
+            'setting'     => $setting,
+            'idFormat'    => $setting->formatCitizenId($citizen->id),
+            'fullAddress' => collect([$citizen->full_address, $setting->locality()])->filter()->implode(', '),
+            'custom'      => \App\Support\CitizenCustomFields::forDisplay($citizen),
+            'photo'       => in_array('photo', $show, true) ? $image($citizen->profile) : null,
+            'logo'        => $image($setting->logo),
+            'munLogo'     => $image($setting->municipal_logo),
+            'show'        => $show,
+        ])->setPaper('a4');
+
+        $file = \Illuminate\Support\Str::slug('citizen ' . $setting->formatCitizenId($citizen->id) . ' ' . $citizen->lname . ' ' . $citizen->fname);
+        return $pdf->download($file . '.pdf');
+    }
+
     private function safeDecrypt(?string $value): ?string
     {
         if (empty($value)) return $value;
