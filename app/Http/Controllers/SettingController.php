@@ -69,6 +69,8 @@ class SettingController extends Controller
         return view('settings.citizen-fields', [
             'config'  => CitizenFieldRules::config(),
             'repeats' => CitizenFieldRules::existingRepeats(),
+            'customFields' => \App\Models\CitizenCustomField::ordered()->get(),
+            'customUsage'  => \App\Http\Controllers\CitizenCustomFieldController::usage(),
         ]);
     }
 

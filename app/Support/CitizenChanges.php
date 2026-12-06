@@ -30,6 +30,12 @@ class CitizenChanges
     /** Readable label for a logged field key (falls back to "Some Field" for other modules). */
     public static function label(string $key): string
     {
+        if (str_starts_with($key, 'custom.')) {
+            $k = substr($key, 7);
+            return CitizenCustomFields::all()->firstWhere('key', $k)?->label
+                ?? \App\Models\CitizenCustomField::where('key', $k)->value('label')
+                ?? Str::headline($k);
+        }
         return self::LABELS[$key] ?? Str::headline($key);
     }
 
@@ -55,6 +61,11 @@ class CitizenChanges
                 'year_stay'       => $date($v, 'F Y'),
                 default           => trim((string) ($v ?? '')),
             };
+        }
+        // Fields the barangay added (Settings → Citizen Fields).
+        $vals = $c->custom_fields ?? [];
+        foreach (CitizenCustomFields::all() as $f) {
+            $out['custom.' . $f->key] = CitizenCustomFields::display($f, $vals[$f->key] ?? null);
         }
         return $out;
     }

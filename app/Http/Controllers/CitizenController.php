@@ -501,8 +501,17 @@ class CitizenController extends Controller
         ];
 
         // Settings → Citizen Fields decides what else is required / unique.
-        $rules = \App\Support\CitizenFieldRules::apply($rules);
-        $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes());
+        $rules = \App\Support\CitizenFieldRules::apply($rules) + \App\Support\CitizenCustomFields::rules();
+        $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
+
+        // A renter who will head a new household must name the house owner.
+        if ($request->input('hh_role') === 'household_head' && (string) $request->input('owner_status') === '0' && trim((string) $request->input('house_owner_name')) === '') {
+            return back()->withInput()->withErrors(['house_owner_name' => "Enter the house owner's name: this citizen will head a new household and does not own the house."]);
+        }
+        // A new household must not take another household's address (Unit / Interior tells them apart).
+        if ($request->input('hh_role') === 'household_head' && ($same = $this->sameAddressHousehold($request))) {
+            return back()->withInput()->withErrors(['hh_role' => Household::sameAddressMessage($same)]);
+        }
 
         // Duplicate check across ALL records (archived, walk-ins, other zones).
         $dup = \App\Support\CitizenDuplicates::check($request->fname, $request->lname, $request->bday, null, $request->mname);
@@ -526,6 +535,7 @@ class CitizenController extends Controller
         }
 
         $citizen = Citizen::create([
+            'custom_fields'     => \App\Support\CitizenCustomFields::values($request),
             'fname'             => $request->fname,
             'mname'             => $request->mname,
             'lname'             => $request->lname,
@@ -584,6 +594,8 @@ class CitizenController extends Controller
                 'phaseStreet'      => $citizen->street ?? $citizen->phase,
                 'no'               => $citizen->no,
                 'completeAdress'   => $citizen->complete_address,
+                'internal'         => $request->input('hh_internal') ?: null,
+                ...Household::ownershipFromCitizen($citizen),
                 'citizenHeadId'    => $citizen->id,
                 'user_id'          => auth()->id(),
                 'date_created'     => now(),
@@ -625,6 +637,9 @@ class CitizenController extends Controller
         $citizen->tags()->sync(
             array_filter(array_map('intval', (array) $request->input('tags', [])))
         );
+
+        // Owner Status follows the household the citizen is now in.
+        Household::syncCitizenOwnership($citizen->fresh());
 
         return redirect()->route('citizens.show', $citizen->id)
             ->with('success', 'Citizen record created successfully.');
@@ -819,8 +834,18 @@ class CitizenController extends Controller
             'bday.before'          => 'Birthday must be a past date.',
         ];
 
-        $rules = \App\Support\CitizenFieldRules::apply($rules, 'citizen', $citizen);
-        $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes());
+        $rules = \App\Support\CitizenFieldRules::apply($rules, 'citizen', $citizen) + \App\Support\CitizenCustomFields::rules();
+        $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
+
+        // A renter who will head a new household must name the house owner.
+        if ($request->input('hh_action') === 'assign' && $request->input('hh_role') === 'household_head' && (string) $request->input('owner_status') === '0' && trim((string) $request->input('house_owner_name')) === '') {
+            return back()->withInput()->withErrors(['house_owner_name' => "Enter the house owner's name: this citizen will head a new household and does not own the house."]);
+        }
+        // A new household must not take another household's address (Unit / Interior tells them apart).
+        if ($request->input('hh_action') === 'assign' && $request->input('hh_role') === 'household_head'
+            && ($same = $this->sameAddressHousehold($request))) {
+            return back()->withInput()->withErrors(['hh_role' => Household::sameAddressMessage($same)]);
+        }
 
         // Renaming / re-dating someone into an existing person is blocked.
         $nameChanged = \App\Support\CitizenDuplicates::norm($request->fname) !== \App\Support\CitizenDuplicates::norm($citizen->fname)
@@ -847,6 +872,7 @@ class CitizenController extends Controller
         }
 
         $citizen->update([
+            'custom_fields'   => \App\Support\CitizenCustomFields::values($request, 'citizen', $citizen),
             'fname'           => $request->fname,
             'mname'           => $request->mname,
             'lname'           => $request->lname,
@@ -943,6 +969,8 @@ class CitizenController extends Controller
                     'phaseStreet'      => $citizen->street ?? $citizen->phase,
                     'no'               => $citizen->no,
                     'completeAdress'   => $citizen->complete_address,
+                    'internal'         => $request->input('hh_internal') ?: null,
+                    ...Household::ownershipFromCitizen($citizen),
                     'citizenHeadId'    => $citizen->id,
                     'user_id'          => auth()->id(),
                     'date_created'     => now(),
@@ -995,6 +1023,9 @@ class CitizenController extends Controller
             );
         }
 
+        // Owner Status follows the household the citizen is in.
+        Household::syncCitizenOwnership($citizen->fresh());
+
         return redirect()->route('citizens.show', $citizen->id)
             ->with('success', 'Citizen record updated successfully.');
     }
@@ -1038,6 +1069,20 @@ class CitizenController extends Controller
      * Live duplicate check for the Add / Edit / Register Minor forms.
      * GET ?fname=&lname=&bday=&except=
      */
+    /** The household already at the address on this citizen form (for "Head of Household"), or null. */
+    private function sameAddressHousehold(Request $request): ?Household
+    {
+        return Household::findSameAddress([
+            'addressId'      => $request->input('address'),
+            'internal'       => $request->input('hh_internal'),
+            'blk'            => $request->input('blk'),
+            'lot'            => $request->input('lot'),
+            'phaseStreet'    => $request->input('street') ?? $request->input('phase'),
+            'no'             => $request->input('no'),
+            'completeAdress' => $request->input('complete_address'),
+        ]);
+    }
+
     public function duplicateCheck(Request $request)
     {
         $except = $request->integer('except') ?: null;
@@ -1535,8 +1580,8 @@ class CitizenController extends Controller
             'bday.before' => 'Birthday must be a past date.',
         ];
 
-        $rules = \App\Support\CitizenFieldRules::apply($rules, 'minor');
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), $rules, $messages, \App\Support\CitizenFieldRules::attributes());
+        $rules = \App\Support\CitizenFieldRules::apply($rules, 'minor') + \App\Support\CitizenCustomFields::rules('minor');
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), $rules, $messages, \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes('minor'));
 
         if ($validator->fails()) {
             return response()->json([
@@ -1588,6 +1633,7 @@ class CitizenController extends Controller
         $household = $parent->family->household;
 
         $citizen = Citizen::create([
+            'custom_fields'     => \App\Support\CitizenCustomFields::values($request, 'minor'),
             'fname'             => $request->fname,
             'mname'             => $request->mname,
             'lname'             => $request->lname,
@@ -1636,6 +1682,8 @@ class CitizenController extends Controller
             "{$citizen->lname}, {$citizen->fname} was registered as a minor under {$parent->lname}, {$parent->fname}",
             ['citizen_id' => \App\Models\Setting::instance()->formatCitizenId($citizen->id), 'parent_id' => $parent->id]
         );
+
+        Household::syncCitizenOwnership($citizen->fresh());   // Owner Status follows the household
 
         return response()->json([
             'ok'       => true,

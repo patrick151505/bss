@@ -60,6 +60,7 @@
     $backHtml   = trim(! empty($tpl?->layout_back)  ? \App\Models\CitizenIdTemplate::compileLayout($tpl->layout_back)  : ($tpl?->html_back ?? ''));
     $sharedCss  = $tpl?->css_shared ?? '';
     $sharedJs   = $tpl?->js_shared ?? '';
+    $fontUrls   = $tpl?->fontUrls() ?? [];
     $useTemplate = $frontHtml !== '' || $backHtml !== '';
 
     if ($useTemplate) {
@@ -120,10 +121,19 @@
     if (($c?->age ?? 0) >= 60) $citizenClasses->push('flag-senior');
     if (($c?->age ?? 999) < 18) $citizenClasses->push('flag-minor');
     if (($c?->gender ?? 0) == 1) $citizenClasses->push('flag-male');
-    if (($c?->gender ?? 0) == 2) $citizenClasses->push('flag-female');
+    if ($c && $c->gender !== null && (int) $c->gender === 0) $citizenClasses->push('flag-female');
 
     $citizenClasses = $citizenClasses->unique()->implode(' ');
 @endphp
+
+@if($useTemplate && $fontUrls)
+{{-- Google Fonts chosen in the ID designer --}}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+@foreach($fontUrls as $fontUrl)
+<link rel="stylesheet" href="{{ $fontUrl }}">
+@endforeach
+@endif
 
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -397,7 +407,7 @@ body {
     </div>
 
     <div class="sig-actions">
-        <button class="btn-print-main" onclick="window.print()">🖨 Print</button>
+        <button class="btn-print-main" onclick="(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => window.print())">🖨 Print</button>
         @can('citizen_ids.signature')
         <input type="file" id="sig-file" accept="image/*" style="display:none" onchange="handleSigUpload(this)">
         <button class="btn-upload" onclick="openSignPad()">✍ Sign with pen</button>

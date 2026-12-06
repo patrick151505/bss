@@ -90,7 +90,8 @@ class CitizenId extends Model
             'id_no'           => $setting->formatCitizenId($c->id),
             'qrcode_value'    => $qrValue,
             'bday'            => $c->bday?->format('M d, Y') ?? '—',
-            'gender'          => match ((int) ($c->gender ?? 0)) { 1 => 'Male', 2 => 'Female', default => '—' },
+            'bplace'          => $c->bplace ?: '—',
+            'gender'          => $c->gender === null ? '—' : ((int) $c->gender === 1 ? 'Male' : 'Female'),
             'address'         => $c->full_address ?: '—',
             'contact'         => $c->contact ?? '—',
             'since'           => $c->year_stay?->format('Y') ?? '—',
@@ -112,7 +113,9 @@ class CitizenId extends Model
             'sectors'         => implode(' · ', $sectors),
             'photo_url'       => $photoUrl,
             'qr_url'          => \App\Support\Qr::svgDataUri($qrValue, 200),
-        ];
+        ]
+        // Fields the barangay added to citizens (Settings → Citizen Fields).
+        + \App\Support\CitizenCustomFields::placeholders($c, 'M d, Y');
     }
 
     protected static function booted(): void

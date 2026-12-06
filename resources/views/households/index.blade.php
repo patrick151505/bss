@@ -9,80 +9,85 @@
 
 @section('css')
 <style>
-/* ── Household detail drawer (mobile only) ─────────────────────────────────
-   Below lg the detail panel becomes a right-hand drawer instead of stacking
-   under the list, where it was off-screen and appeared not to open at all.
-   Driven by a class on #detail-wrap so the desktop markup is untouched. */
-@media (max-width: 1023.98px) {
-    #detail-wrap.drawer-open,
-    #detail-wrap.drawer-closing {
-        position: fixed;
-        inset-block: 0;
-        inset-inline-end: 0;
-        inset-inline-start: auto;
-        width: 90%;
-        max-width: 460px;
-        z-index: 60;                      /* above the page, below SweetAlert */
-        background: #fff;                 /* matches .card (bg-white) */
-        display: flex;
-        flex-direction: column;
-        transform: translateX(0);
-        transition: transform .28s ease;
-        box-shadow: -8px 0 24px rgb(0 0 0 / .18);
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: 12px;
-        padding-top: calc(12px + env(safe-area-inset-top, 0px));
-        padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    }
-    /* This theme flags dark mode with [data-mode="dark"] on <html>, not .dark */
-    [data-mode="dark"] #detail-wrap.drawer-open,
-    [data-mode="dark"] #detail-wrap.drawer-closing { background: #1f2937; }
-
-    /* Slide out before the element is hidden again. */
-    #detail-wrap.drawer-closing { transform: translateX(100%); }
-    [dir="rtl"] #detail-wrap.drawer-closing { transform: translateX(-100%); }
-
-    /* The card inside should fill the drawer rather than keep its own height cap. */
-    #detail-wrap.drawer-open #family-list { max-height: none; }
-
-    /* Backdrop behind the drawer. */
-    #detail-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 55;
-        background: rgb(17 24 39 / .5);
-        backdrop-filter: blur(2px);
-    }
-    /* Close button is only meaningful in drawer mode. */
-    #detail-drawer-close { display: inline-flex; }
+/* ── Household details: a drawer that slides in from the right ──────────────
+   On every screen size the list takes the full width (3 cards per row on wide
+   screens) and clicking a household opens its families and members here.
+   Driven by classes on #detail-wrap, toggled by openDetailDrawer() /
+   closeDetailDrawer(). */
+#detail-wrap.drawer-open,
+#detail-wrap.drawer-closing {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+    width: 92%;
+    max-width: 520px;
+    z-index: 60;                      /* above the page; the page's modals use z 80-90, SweetAlert 1060 */
+    background: #fff;                 /* matches .card (bg-white) */
+    display: flex;
+    flex-direction: column;
+    transform: translateX(0);
+    transition: transform .28s ease;
+    box-shadow: -8px 0 24px rgb(0 0 0 / .18);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    animation: hh-drawer-in .28s ease;
 }
-/* Desktop keeps the sticky column and has no drawer chrome. */
-@media (min-width: 1024px) {
-    #detail-drawer-close { display: none; }
-    #detail-backdrop     { display: none; }
+@keyframes hh-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+[dir="rtl"] #detail-wrap.drawer-open { animation-name: hh-drawer-in-rtl; }
+@keyframes hh-drawer-in-rtl { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+/* This theme flags dark mode with [data-mode="dark"] on <html>, not .dark */
+[data-mode="dark"] #detail-wrap.drawer-open,
+[data-mode="dark"] #detail-wrap.drawer-closing { background: #1f2937; }
 
-    /* Household list takes 3/4, the selected household 1/4. */
-    #hh-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+/* Slide out before the element is hidden again. */
+#detail-wrap.drawer-closing { transform: translateX(100%); }
+[dir="rtl"] #detail-wrap.drawer-closing { transform: translateX(-100%); }
 
-    /* The wide list shows household cards side by side. */
-    #household-list:has(.hh-card) {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
-        gap: 12px;
-        align-items: start;
-    }
-    #household-list:has(.hh-card) > * { margin-top: 0 !important; }
-
-    /* Families sit side by side when the panel has room, one per row when it doesn't. */
-    #family-list:has(.family-block) {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-        align-items: start;
-    }
-    #family-list .family-block { border-bottom: 1px solid rgb(243 244 246); border-right: 1px solid rgb(243 244 246); }
-    [data-mode="dark"] #family-list .family-block { border-color: rgb(55 65 81); }
+/* The card fills the drawer: its header, counts and buttons stay put and the
+   families / members list scrolls inside it when it is long. (As a flex item the
+   card used to shrink to the drawer height and its overflow-hidden cut the rest.) */
+#detail-wrap.drawer-open { overflow: hidden; }
+#detail-wrap.drawer-open #detail-panel:not(.hidden) {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
+#detail-wrap.drawer-open #detail-panel > * { flex-shrink: 0; }
+#detail-wrap.drawer-open #family-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Backdrop behind the drawer. */
+#detail-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgb(17 24 39 / .5);
+    backdrop-filter: blur(2px);
+}
+/* No "select a household" column any more. */
+#panel-placeholder { display: none !important; }
+
+/* Household cards: 1 per row on phones, 2 on tablets, 3 on wide screens. */
+#household-list:has(.hh-card) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    align-items: stretch;
+}
+#household-list:has(.hh-card) > * { margin-top: 0 !important; }
+#household-list:has(.hh-card) > :not(.hh-card) { grid-column: 1 / -1; }
+@media (min-width: 640px)  { #household-list:has(.hh-card) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { #household-list:has(.hh-card) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>
 @endsection
 
@@ -131,7 +136,7 @@
 </div>
 
 {{-- ── Two-column layout ──────────────────────────────────────────────────── --}}
-<div id="hh-layout" class="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-5 items-start">
+<div id="hh-layout">
 
     {{-- ══ LEFT: Household list ══════════════════════════════════════════════ --}}
     <div>
@@ -154,11 +159,20 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="min-w-36">
+                        <label for="filter-ownership" class="text-xs font-medium text-gray-500 dark:text-gray-400 block mb-1.5">Ownership</label>
+                        <select name="ownership" id="filter-ownership" class="form-select w-full">
+                            <option value="">All</option>
+                            <option value="owned">Owned</option>
+                            <option value="rented">Rented</option>
+                            <option value="unset">Not set</option>
+                        </select>
+                    </div>
                     <div class="flex-1 min-w-48">
                         <label class="text-xs font-medium text-gray-500 dark:text-gray-400 block mb-1.5">Search</label>
                         <div class="relative">
                             <i class="mgc_search_line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input type="text" name="search" class="form-input pl-8 w-full" placeholder="Address, block, lot, name…">
+                            <input type="text" name="search" class="form-input pl-8 w-full" placeholder="Address, block, lot, name, house owner…">
                         </div>
                     </div>
                     <div class="flex gap-2 shrink-0">
@@ -194,11 +208,11 @@
                   the list it was off-screen, so clicking "view" looked dead.
          The drawer classes live in #detail-wrap and are toggled by
          openDetailDrawer() / closeDetailDrawer(). --}}
-    <div id="detail-wrap" class="lg:sticky lg:top-4">
+    <div id="detail-wrap">
 
         {{-- Empty state placeholder — desktop only; on mobile the drawer is
              simply not open yet, so a placeholder would just be noise. --}}
-        <div id="panel-placeholder" class="hidden lg:block card p-10 text-center text-gray-400">
+        <div id="panel-placeholder" class="hidden card p-10 text-center text-gray-400">
             <i class="mgc_home_3_line text-5xl mb-3 block opacity-30"></i>
             <p class="text-sm font-medium">Select a household</p>
             <p class="text-xs mt-1 opacity-70">Click any household card to view its families and members</p>
@@ -218,6 +232,7 @@
                             <p class="text-xs text-primary/70 font-semibold uppercase tracking-wide" id="panel-hh-id">—</p>
                             <p class="text-sm font-bold text-gray-800 dark:text-gray-100 leading-snug" id="panel-address">—</p>
                             <p class="text-xs text-info mt-0.5 hidden" id="panel-internal"></p>
+                            <p class="text-xs mt-1 flex items-center gap-1" id="panel-ownership"></p>
                         </div>
                     </div>
                     <button id="btn-close-panel" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 shrink-0 mt-0.5">
@@ -259,7 +274,13 @@
                 @endcan
                 @can('households.edit')
                 <button id="btn-edit-household" class="btn btn-sm bg-dark/25 text-slate-900 dark:text-slate-200 hover:bg-dark hover:text-white gap-1.5 text-xs">
-                    <i class="mgc_edit_line"></i> Edit Address
+                    <i class="mgc_edit_line"></i> Edit Household
+                </button>
+                @endcan
+                @can('households.delete')
+                <button id="btn-delete-household" type="button" onclick="deleteHousehold()"
+                        class="btn btn-sm bg-danger/25 text-danger hover:bg-danger hover:text-white gap-1.5 text-xs ms-auto hidden disabled:opacity-50 disabled:pointer-events-none">
+                    <i class="mgc_delete_2_line"></i> Delete
                 </button>
                 @endcan
             </div>
@@ -276,7 +297,7 @@
 {{-- ══════════════════════════════════════════════════════════════════════════
      MODAL: Citizens not in a household (opened from the stat card)
 ══════════════════════════════════════════════════════════════════════════ --}}
-<div id="modal-unassigned" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+<div id="modal-unassigned" class="fixed inset-0 z-[80] hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" id="ua-backdrop"></div>
     <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-3xl z-10 flex flex-col max-h-[90vh]">
         <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-700 shrink-0">
@@ -317,7 +338,7 @@
 {{-- ══════════════════════════════════════════════════════════════════════════
      MODAL: New Household — 3-step wizard
 ══════════════════════════════════════════════════════════════════════════ --}}
-<div id="modal-household" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+<div id="modal-household" class="fixed inset-0 z-[80] hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" id="modal-hh-backdrop"></div>
     <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-lg z-10 flex flex-col max-h-[90vh]">
 
@@ -435,6 +456,28 @@
                     </label>
                     <input type="text" name="internal" id="hh-internal" class="form-input w-full" placeholder="e.g. Bahay sa likod, Unit 2F…">
                 </div>
+
+                <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">House ownership <span class="text-danger">*</span></label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center gap-2 p-2.5 rounded-lg border border-gray-200 dark:border-gray-600 cursor-pointer text-sm text-gray-700 dark:text-gray-200 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input type="radio" name="hh-ownership" value="owned" class="form-radio text-primary" onchange="ownToggle('hh')"> <i class="mgc_home_3_line text-success"></i> Owned
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 rounded-lg border border-gray-200 dark:border-gray-600 cursor-pointer text-sm text-gray-700 dark:text-gray-200 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input type="radio" name="hh-ownership" value="rented" class="form-radio text-primary" onchange="ownToggle('hh')"> <i class="mgc_key_2_line text-warning"></i> Rented
+                    </label>
+                </div>
+                <div id="hh-owner-wrap" class="hidden mt-3 space-y-3 p-3 rounded-lg bg-warning/5 border border-warning/20">
+                    <div>
+                        <label for="hh-owner-name" class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">House owner's name <span class="text-danger">*</span></label>
+                        <input type="text" id="hh-owner-name" maxlength="150" class="form-input w-full" placeholder="Who owns the house">
+                    </div>
+                    <div>
+                        <label for="hh-owner-contact" class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Owner's contact no. <span class="text-xs text-gray-400 font-normal ml-1">optional</span></label>
+                        <input type="text" id="hh-owner-contact" maxlength="30" class="form-input w-full" placeholder="09XXXXXXXXX">
+                    </div>
+                </div>
+            </div>
             </div>
 
             {{-- STEP 3: Confirm --}}
@@ -451,6 +494,7 @@
                             <p class="text-xs text-gray-400 uppercase tracking-wide mb-0.5">Household Address</p>
                             <p class="text-sm font-bold text-gray-800 dark:text-gray-100" id="confirm-address"></p>
                             <p class="text-xs text-info mt-0.5 hidden" id="confirm-internal"></p>
+                            <p class="text-xs text-gray-600 dark:text-gray-300 mt-1" id="confirm-ownership"></p>
                         </div>
                     </div>
                     {{-- Head block --}}
@@ -490,20 +534,20 @@
 </div>
 
 {{-- ══════════════════════════════════════════════════════════════════════════
-     MODAL: Edit Household Address (simple, no steps)
+     MODAL: Edit Household: address and ownership (simple, no steps)
 ══════════════════════════════════════════════════════════════════════════ --}}
-<div id="modal-edit-household" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+<div id="modal-edit-household" class="fixed inset-0 z-[80] hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" id="modal-edit-hh-backdrop"></div>
     <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md z-10">
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700">
             <h5 class="font-semibold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-                <i class="mgc_edit_line text-primary"></i> Edit Household Address
+                <i class="mgc_edit_line text-primary"></i> Edit Household
             </h5>
             <button class="modal-edit-hh-close text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
                 <i class="mgc_close_line text-xl"></i>
             </button>
         </div>
-        <form id="edit-hh-form" class="px-6 py-5 space-y-4">
+        <form id="edit-hh-form" class="px-6 py-5 space-y-4 max-h-[85vh] overflow-y-auto">
             <input type="hidden" id="edit-hh-id">
             <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Zone / Area <span class="text-danger">*</span></label>
@@ -549,6 +593,27 @@
                 </label>
                 <input type="text" id="edit-hh-internal" class="form-input w-full" placeholder="e.g. Bahay sa likod, Unit 2F…">
             </div>
+            <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">House ownership <span class="text-danger">*</span></label>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center gap-2 p-2.5 rounded-lg border border-gray-200 dark:border-gray-600 cursor-pointer text-sm text-gray-700 dark:text-gray-200 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input type="radio" name="edit-hh-ownership" value="owned" class="form-radio text-primary" onchange="ownToggle('edit-hh')"> <i class="mgc_home_3_line text-success"></i> Owned
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 rounded-lg border border-gray-200 dark:border-gray-600 cursor-pointer text-sm text-gray-700 dark:text-gray-200 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input type="radio" name="edit-hh-ownership" value="rented" class="form-radio text-primary" onchange="ownToggle('edit-hh')"> <i class="mgc_key_2_line text-warning"></i> Rented
+                    </label>
+                </div>
+                <div id="edit-hh-owner-wrap" class="hidden mt-3 space-y-3 p-3 rounded-lg bg-warning/5 border border-warning/20">
+                    <div>
+                        <label for="edit-hh-owner-name" class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">House owner's name <span class="text-danger">*</span></label>
+                        <input type="text" id="edit-hh-owner-name" maxlength="150" class="form-input w-full" placeholder="Who owns the house">
+                    </div>
+                    <div>
+                        <label for="edit-hh-owner-contact" class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Owner's contact no. <span class="text-xs text-gray-400 font-normal ml-1">optional</span></label>
+                        <input type="text" id="edit-hh-owner-contact" maxlength="30" class="form-input w-full" placeholder="09XXXXXXXXX">
+                    </div>
+                </div>
+            </div>
             <div id="edit-hh-confirm" class="hidden p-3 rounded-xl bg-warning/10 border border-warning/30">
                 <p class="text-xs font-semibold text-warning mb-1">Confirm address:</p>
                 <p class="text-sm font-medium text-gray-700 dark:text-gray-200" id="edit-hh-preview"></p>
@@ -571,7 +636,7 @@
 {{-- ══════════════════════════════════════════════════════════════════════════
      MODAL: Citizen Picker (family head / member)
 ══════════════════════════════════════════════════════════════════════════ --}}
-<div id="modal-citizen-picker" class="fixed inset-0 z-[60] hidden items-center justify-center p-4">
+<div id="modal-citizen-picker" class="fixed inset-0 z-[85] hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" id="modal-picker-backdrop"></div>
     <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-xl z-10 flex flex-col max-h-[85vh]">
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700 shrink-0">
@@ -595,7 +660,7 @@
 {{-- ══════════════════════════════════════════════════════════════════════════
      MODAL: Relation Picker
 ══════════════════════════════════════════════════════════════════════════ --}}
-<div id="modal-relation" class="fixed inset-0 z-[70] hidden items-center justify-center p-4">
+<div id="modal-relation" class="fixed inset-0 z-[90] hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
     <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm z-10">
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700">
@@ -630,7 +695,7 @@
 
 {{-- Family income (optional — only when Income Classification is on) --}}
 @if(\App\Support\IncomeClass::visibleTo(auth()->user()))
-<div id="income-modal" class="hidden fixed inset-0 z-50 bg-black/50 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="inc-title">
+<div id="income-modal" class="hidden fixed inset-0 z-[80] bg-black/50 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="inc-title">
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg w-full max-w-md">
         <div class="flex justify-between items-center py-3 px-4 border-b dark:border-gray-700">
             <h3 id="inc-title" class="font-bold text-gray-800 dark:text-white">Family income — <span id="inc-name" class="font-normal"></span></h3>
@@ -685,6 +750,7 @@ const ROUTES = {
     unassigned:     '{{ route('households.unassigned') }}',
     citizenAddress: '{{ route('households.citizen-address') }}',
     familyIncome:   '{{ route('households.family-income') }}',
+    destroy:        '{{ route('households.destroy') }}',
 };
 const CSRF = '{{ csrf_token() }}';
 
@@ -694,13 +760,14 @@ const CSRF = '{{ csrf_token() }}';
 const CAN = {
     create: @json(auth()->user()?->can('households.create') ?? false),
     edit:   @json(auth()->user()?->can('households.edit') ?? false),
+    delete: @json(auth()->user()?->can('households.delete') ?? false),
     // Income Classification is switched on and this user may see/edit income.
     income: @json(\App\Support\IncomeClass::visibleTo(auth()->user())),
 };
 
 // ─── State ────────────────────────────────────────────────────────────────────
 let currentPage        = 1;
-let currentFilter      = { addressId: '', search: '' };
+let currentFilter      = { addressId: '', search: '', ownership: '' };
 let currentHouseholdId = null;
 let currentHouseholdData = null;   // details of the open household (for "Add to this household")
 let pickerMode         = null;
@@ -742,6 +809,7 @@ function loadHouseholds(page = 1) {
         page: page, limit: 8,
         addressId: currentFilter.addressId,
         search:    currentFilter.search,
+        ownership: currentFilter.ownership || '',
     });
 
     fetch(ROUTES.retrieve + '?' + params)
@@ -780,8 +848,10 @@ function renderHouseholdCard(h) {
                     <div class="flex items-center gap-2 mb-0.5">
                         <span class="text-xs font-mono text-gray-400">${h.formatted_id}</span>
                         ${h.internal ? `<span class="text-xs bg-info/10 text-info rounded px-1.5 py-0.5 font-medium">${h.internal}</span>` : ''}
+                        ${h.ownership === 'owned' ? `<span class="text-xs bg-success/10 text-success rounded px-1.5 py-0.5 font-medium">Owned</span>`
+                          : h.ownership === 'rented' ? `<span class="text-xs bg-warning/10 text-warning rounded px-1.5 py-0.5 font-medium">Rented</span>` : ''}
                     </div>
-                    <p class="text-sm font-bold text-gray-800 dark:text-gray-100 leading-snug truncate">${h.full_address}</p>
+                    <p class="text-sm font-bold text-gray-800 dark:text-gray-100 leading-snug line-clamp-2" title="${h.full_address}">${h.full_address}</p>
 
                     {{-- Head --}}
                     ${h.head_name
@@ -881,10 +951,25 @@ function viewHousehold(id, cardEl) {
             document.getElementById('panel-family-count').textContent= d.family_count;
             document.getElementById('panel-member-count').textContent= d.total_members;
 
+            // Delete is only offered while nobody lives in the household.
+            const delBtn = document.getElementById('btn-delete-household');
+            if (delBtn) {
+                delBtn.classList.remove('hidden');
+                delBtn.disabled = d.total_members > 0;
+                delBtn.title = d.total_members > 0
+                    ? 'Remove every family head and member first'
+                    : 'Delete this empty household';
+            }
+
             const avatarEl = document.getElementById('panel-head-avatar');
             avatarEl.innerHTML = d.head_photo
                 ? `<img src="${d.head_photo}" class="w-full h-full object-cover">`
                 : `<i class="mgc_user_3_line text-warning text-xs"></i>`;
+
+            const ownEl = document.getElementById('panel-ownership');
+            ownEl.className = 'text-xs mt-1 flex items-center gap-1 ' + (d.ownership === 'owned' ? 'text-success' : d.ownership === 'rented' ? 'text-warning' : 'text-gray-400');
+            ownEl.innerHTML = '<i class="' + (d.ownership === 'rented' ? 'mgc_key_2_line' : 'mgc_home_3_line') + '"></i> '
+                + escapeHtmlHh(d.ownership ? d.ownership_text : 'Ownership not set (use Edit Household)');
 
             const internalEl = document.getElementById('panel-internal');
             if (d.internal) {
@@ -1130,6 +1215,7 @@ function openWizard() {
     document.getElementById('hh-street').value = '';
     document.getElementById('hh-complete').value = '';
     document.getElementById('hh-internal').value = '';
+    ownSet('hh', null, '', '');
 
     // Reset error
     document.getElementById('hh-error').classList.add('hidden');
@@ -1211,6 +1297,7 @@ function buildConfirmStep() {
     }
 
     document.getElementById('confirm-name').textContent = wizardCitizenName;
+    document.getElementById('confirm-ownership').textContent = 'House: ' + ownText('hh');
 
     const photoEl = document.getElementById('confirm-photo');
     if (wizardCitizenPhoto) {
@@ -1230,6 +1317,8 @@ document.getElementById('btn-step-next').addEventListener('click', () => {
             showWizardError('Please select a zone / area.');
             return;
         }
+        const ownErr = ownError('hh');
+        if (ownErr) { showWizardError(ownErr); return; }
         document.getElementById('hh-error').classList.add('hidden');
         setWizardStep(3);
     } else if (wizardStep === 3) {
@@ -1255,6 +1344,7 @@ function saveHousehold() {
     body.append('addressId', sel.value);
     body.append('is_sub',    isSub);
     body.append('internal',  document.getElementById('hh-internal').value);
+    ownAppend(body, 'hh');
     body.append('confirmAddress', '1');
 
     if (isSub === '1') {
@@ -1446,6 +1536,7 @@ document.getElementById('btn-edit-household')?.addEventListener('click', () => {
                     document.getElementById('edit-hh-complete').value = d.completeAdress ?? '';
                 }
                 document.getElementById('edit-hh-internal').value = d.internal ?? '';
+                ownSet('edit-hh', d.ownership, d.owner_name, d.owner_contact);
             }, 50);
 
             openModal('modal-edit-household');
@@ -1480,6 +1571,14 @@ document.getElementById('edit-hh-form').addEventListener('submit', function (e) 
     }
     const internal = document.getElementById('edit-hh-internal').value;
     if (internal) preview += ' (' + internal + ')';
+    const ownErr = ownError('edit-hh');
+    if (ownErr) {
+        document.getElementById('edit-hh-error').textContent = ownErr;
+        document.getElementById('edit-hh-error').classList.remove('hidden');
+        return;
+    }
+    document.getElementById('edit-hh-error').classList.add('hidden');
+    preview += ' · House: ' + ownText('edit-hh');
 
     if (!confirmed) {
         document.getElementById('edit-hh-preview').textContent = preview;
@@ -1497,6 +1596,7 @@ document.getElementById('edit-hh-form').addEventListener('submit', function (e) 
     body.append('addressId',      sel.value);
     body.append('is_sub',         isSub);
     body.append('internal',       internal);
+    ownAppend(body, 'edit-hh');
     body.append('confirmAddress', '1');
 
     if (isSub === '1') {
@@ -1875,10 +1975,10 @@ document.getElementById('btn-close-panel').addEventListener('click', () => {
 // ─── Detail drawer (mobile) ───────────────────────────────────────────────────
 // Below lg the detail panel slides in from the right instead of stacking under
 // the list, where it rendered off-screen and looked like nothing happened.
-const DRAWER_BREAKPOINT = 1024;   // must match the lg: media query in the page styles
+const DRAWER_BREAKPOINT = 1024;   // kept for reference; the details now always open as a drawer
 
 function isDrawerMode() {
-    return window.innerWidth < DRAWER_BREAKPOINT;
+    return true;   // the details always open as a right-hand drawer
 }
 
 function openDetailDrawer() {
@@ -1938,16 +2038,88 @@ window.addEventListener('resize', () => {
 document.getElementById('filter-form').addEventListener('submit', function (e) {
     e.preventDefault();
     const data    = new FormData(this);
-    currentFilter = { addressId: data.get('addressId') || '', search: data.get('search') || '' };
+    currentFilter = { addressId: data.get('addressId') || '', search: data.get('search') || '', ownership: data.get('ownership') || '' };
     loadHouseholds(1);
 });
 document.getElementById('btn-reset-filter').addEventListener('click', () => {
     document.getElementById('filter-form').reset();
-    currentFilter = { addressId: '', search: '' };
+    currentFilter = { addressId: '', search: '', ownership: '' };
     loadHouseholds(1);
 });
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── House ownership (New Household + Edit Household) ─────────────────────────
+// pfx = 'hh' (New Household) or 'edit-hh' (Edit Household)
+function ownVal(pfx) {
+    return document.querySelector(`input[name="${pfx}-ownership"]:checked`)?.value || '';
+}
+function ownToggle(pfx) {
+    document.getElementById(pfx + '-owner-wrap').classList.toggle('hidden', ownVal(pfx) !== 'rented');
+}
+function ownSet(pfx, ownership, name, contact) {
+    document.querySelectorAll(`input[name="${pfx}-ownership"]`).forEach(r => { r.checked = r.value === ownership; });
+    document.getElementById(pfx + '-owner-name').value    = name ?? '';
+    document.getElementById(pfx + '-owner-contact').value = contact ?? '';
+    ownToggle(pfx);
+}
+function ownError(pfx) {
+    const v = ownVal(pfx);
+    if (!v) return 'Choose whether the house is owned or rented.';
+    if (v === 'rented' && !document.getElementById(pfx + '-owner-name').value.trim()) return "Enter the house owner's name (the house is rented).";
+    return null;
+}
+function ownText(pfx) {
+    const v = ownVal(pfx);
+    if (v === 'owned') return 'Owned';
+    if (v !== 'rented') return 'Not set';
+    const who = [document.getElementById(pfx + '-owner-name').value.trim(), document.getElementById(pfx + '-owner-contact').value.trim()].filter(Boolean).join(', ');
+    return 'Rented' + (who ? ' (owner: ' + who + ')' : '');
+}
+function ownAppend(body, pfx) {
+    body.append('ownership',     ownVal(pfx));
+    body.append('owner_name',    document.getElementById(pfx + '-owner-name').value.trim());
+    body.append('owner_contact', document.getElementById(pfx + '-owner-contact').value.trim());
+}
+
+// ─── Delete an empty household ────────────────────────────────────────────────
+function deleteHousehold() {
+    const d = currentHouseholdData;
+    if (!d) return;
+    if (d.total_members > 0) {
+        Swal.fire({ icon: 'info', title: 'Household is not empty',
+            text: 'Remove every family head and member first, then delete the household.',
+            didOpen: () => document.querySelector('.swal2-confirm').style.setProperty('background-color', '#727cf5', 'important') });
+        return;
+    }
+    Swal.fire({
+        icon: 'warning',
+        title: 'Delete ' + d.household_id_format + '?',
+        html: '<p class="text-sm">' + escapeHtmlHh(d.full_address) + (d.internal ? ' (' + escapeHtmlHh(d.internal) + ')' : '') + '</p>'
+            + '<p class="text-sm mt-2">Nobody lives in this household. It will be removed from the list. This cannot be undone.</p>',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, delete',
+        reverseButtons: true,
+        didOpen: () => document.querySelector('.swal2-confirm').style.setProperty('background-color', '#fa5c7c', 'important'),
+    }).then(r => {
+        if (!r.isConfirmed) return;
+        postJson(ROUTES.destroy, { id: d.household_id }).then(res => {
+            if (!res.success) { Swal.fire({ icon: 'error', title: 'Cannot delete', text: res.message,
+                didOpen: () => document.querySelector('.swal2-confirm').style.setProperty('background-color', '#727cf5', 'important') }); return; }
+            Swal.fire({ icon: 'success', title: 'Deleted', text: res.message, timer: 1600, showConfirmButton: false });
+            currentHouseholdId = null;
+            currentHouseholdData = null;
+            document.getElementById('detail-panel').classList.add('hidden');
+            document.getElementById('panel-placeholder').classList.remove('hidden');
+            closeDetailDrawer();
+            loadHouseholds(currentPage);
+            loadKpi();
+        });
+    });
+}
+function escapeHtmlHh(s) {
+    return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
 function refreshPanel() {
     if (!currentHouseholdId) return;
     const card = document.querySelector(`.hh-card[data-id="${currentHouseholdId}"]`) || document.createElement('div');
@@ -1981,6 +2153,8 @@ window.loadStep1Citizens      = loadStep1Citizens;
 window.openCitizenPicker      = openCitizenPicker;
 window.removeFamilyHead       = removeFamilyHead;
 window.removeMember           = removeMember;
+window.deleteHousehold        = deleteHousehold;
+window.ownToggle              = ownToggle;
 window.setHouseholdHead       = setHouseholdHead;
 window.openWizard             = openWizard;
 

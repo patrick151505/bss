@@ -143,11 +143,13 @@ class HouseholdController extends Controller
         $query = Household::with(['address', 'householdHead', 'families'])
             ->where('is_active', $archived ? 0 : 1)
             ->when($addressId, fn($q) => $q->where('addressId', $addressId))
+            ->ownership($request->input('ownership'))
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
                     $q->where('phaseStreet', 'like', "%$search%")
                       ->orWhere('no', 'like', "%$search%")
                       ->orWhere('internal', 'like', "%$search%")
+                      ->orWhere('owner_name', 'like', "%$search%")
                       ->orWhere('completeAdress', 'like', "%$search%")
                       ->orWhereHas('address', fn($q) => $q->where('description', 'like', "%$search%"))
                       ->orWhereHas('householdHead', fn($q) => $q->searchName($search))
@@ -182,6 +184,7 @@ class HouseholdController extends Controller
                 'formatted_id'   => $h->formatted_id,
                 'full_address'   => $h->full_address,
                 'internal'       => $h->internal,
+                'ownership'      => $h->ownership,
                 'address_desc'   => $h->address?->description,
                 'family_count'   => $h->families->count(),
                 'member_count'   => $memberCount,
@@ -260,6 +263,10 @@ class HouseholdController extends Controller
                 'household_id_format' => $household->formatted_id,
                 'full_address'        => $household->full_address,
                 'internal'            => $household->internal,
+                'ownership'           => $household->ownership,
+                'ownership_text'      => $household->ownershipText(),
+                'owner_name'          => $household->owner_name,
+                'owner_contact'       => $household->owner_contact,
                 'head_name'           => $household->householdHead?->full_name,
                 'head_photo'          => $household->householdHead?->profile
                     ? asset(str_replace('public/', 'storage/', $household->householdHead->profile))
@@ -328,10 +335,13 @@ class HouseholdController extends Controller
 
         $isSub = (int) $request->input('is_sub');
 
-        // Duplicate check
-        $exists = $this->duplicateCheck($request, $isSub);
-        if ($exists) {
-            return response()->json(['success' => false, 'message' => 'This address already exists.']);
+        if ($err = $this->ownershipError($request)) {
+            return response()->json(['success' => false, 'message' => $err]);
+        }
+
+        // Duplicate check (same zone, unit / interior and address; capitals and spaces ignored)
+        if ($same = Household::findSameAddress($this->buildAddressData($request, $isSub))) {
+            return response()->json(['success' => false, 'message' => Household::sameAddressMessage($same)]);
         }
 
         if (!$request->confirmAddress) {
@@ -342,7 +352,7 @@ class HouseholdController extends Controller
         // through used to leave a household with no family, or a family whose
         // head was never marked as such.
         $household = DB::transaction(function () use ($request, $isSub) {
-            $data = $this->buildAddressData($request, $isSub);
+            $data = $this->buildAddressData($request, $isSub) + $this->ownershipData($request);
             $data['citizenHeadId']   = $request->citizenId;
             $data['user_id']         = auth()->id();
             $data['date_created']    = now();
@@ -364,6 +374,8 @@ class HouseholdController extends Controller
                 'isHead'            => 2,
                 'date_last_updated' => now(),
             ]);
+
+            $household->syncResidentsOwnership();   // the head's Owner Status follows the household
 
             return $household;
         });
@@ -396,6 +408,9 @@ class HouseholdController extends Controller
                 'no'          => $h->no,
                 'internal'    => $h->internal,
                 'completeAdress' => $h->completeAdress,
+                'ownership'     => $h->ownership,
+                'owner_name'    => $h->owner_name,
+                'owner_contact' => $h->owner_contact,
             ],
         ]);
     }
@@ -411,18 +426,36 @@ class HouseholdController extends Controller
 
         $isSub = (int) $request->input('is_sub');
 
+        if ($err = $this->ownershipError($request)) {
+            return response()->json(['success' => false, 'message' => $err]);
+        }
+
+        // The new address must not be another household's.
+        if ($same = Household::findSameAddress($this->buildAddressData($request, $isSub), (int) $request->edit_id)) {
+            return response()->json(['success' => false, 'message' => Household::sameAddressMessage($same)]);
+        }
+
         if (!$request->confirmAddress) {
             return response()->json(['success' => false, 'noConfirm' => true]);
         }
 
-        $data = $this->buildAddressData($request, $isSub);
+        $data = $this->buildAddressData($request, $isSub) + $this->ownershipData($request);
         $data['date_lastupdated'] = now();
 
+        $old = Household::find($request->edit_id);
+        $before = ['Address' => $old?->full_address . ($old?->internal ? " ({$old->internal})" : ''), 'Ownership' => $old?->ownershipText()];
         Household::where('id', $request->edit_id)->update($data);
 
         $household = Household::find($request->edit_id);
+        $after = ['Address' => $household?->full_address . ($household?->internal ? " ({$household->internal})" : ''), 'Ownership' => $household?->ownershipText()];
+        $changed = [];
+        foreach ($after as $k => $v) {
+            if (($before[$k] ?? null) !== $v) $changed[$k] = ['from' => $before[$k] ?: '—', 'to' => $v ?: '—'];
+        }
+        $household?->syncResidentsOwnership();   // residents' Owner Status follows the household
         ActivityLog::record('updated', 'household', $household?->id,
-            'Address updated for household ' . ($household?->formatted_id ?? $request->edit_id) . '.'
+            'Household ' . ($household?->formatted_id ?? $request->edit_id) . ' updated' . ($changed ? ': ' . implode(', ', array_keys($changed)) : ' (no changes)') . '.',
+            $changed ? ['changed' => $changed] : []
         );
 
         return response()->json(['success' => true]);
@@ -464,6 +497,7 @@ class HouseholdController extends Controller
         $this->touchKpi();
 
         $household = Household::find($householdId);
+        Household::syncCitizenOwnership($citizen->fresh());
         ActivityLog::record('updated', 'household', $householdId,
             "Family head {$citizen->full_name} added to household " . ($household?->formatted_id ?? $householdId) . '.'
         );
@@ -497,6 +531,7 @@ class HouseholdController extends Controller
         $this->touchKpi();
 
         $family = Family::find($request->familyId);
+        Household::syncCitizenOwnership($citizen->fresh());
         ActivityLog::record('updated', 'household', $family?->householdId,
             "{$citizen->full_name} added as a member of family #{$request->familyId}."
         );
@@ -771,6 +806,8 @@ class HouseholdController extends Controller
                 'addressId'      => $h->addressId,
                 'is_subd'        => $h->address?->is_subd,
                 'rules'          => $h->address?->rules_required ?? '',
+                'ownership'      => $h->ownership,
+                'owner_name'     => $h->owner_name,
                 'blk'            => $h->blk,
                 'lot'            => $h->lot,
                 'phaseStreet'    => $h->phaseStreet,
@@ -783,21 +820,31 @@ class HouseholdController extends Controller
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
-    private function duplicateCheck(Request $request, int $isSub): bool
+    /** Ownership is required; a rented house needs the owner's name. Null when fine. */
+    private function ownershipError(Request $request): ?string
     {
-        $internal = $request->internal ?: null;
-        $q = Household::where('addressId', $request->addressId)
-            ->where('internal', $internal);
-
-        if ($isSub === 1) {
-            $q->where('blk', $request->blk)->where('lot', $request->lot)->where('phaseStreet', $request->phaseStreet);
-        } elseif ($isSub === 0) {
-            $q->where('no', $request->no)->where('phaseStreet', $request->phaseStreet2);
-        } else {
-            $q->where('completeAdress', $request->completeAdress);
+        $own = (string) $request->input('ownership');
+        if (! array_key_exists($own, Household::OWNERSHIP)) {
+            return 'Choose whether the house is owned or rented.';
         }
+        if ($own === 'rented' && trim((string) $request->input('owner_name')) === '') {
+            return 'Enter the name of the house owner (the house is rented).';
+        }
+        if (mb_strlen((string) $request->input('owner_name')) > 150 || mb_strlen((string) $request->input('owner_contact')) > 30) {
+            return 'The owner name or contact is too long.';
+        }
+        return null;
+    }
 
-        return $q->exists();
+    /** Ownership fields to save (owner details only kept for a rented house). */
+    private function ownershipData(Request $request): array
+    {
+        $rented = $request->input('ownership') === 'rented';
+        return [
+            'ownership'     => $request->input('ownership'),
+            'owner_name'    => $rented ? (trim((string) $request->input('owner_name')) ?: null) : null,
+            'owner_contact' => $rented ? (trim((string) $request->input('owner_contact')) ?: null) : null,
+        ];
     }
 
     private function buildAddressData(Request $request, int $isSub): array
@@ -868,6 +915,56 @@ class HouseholdController extends Controller
         return response()->json(['success' => true]);
     }
 
+    /**
+     * Delete a household that nobody lives in: no family head and no members in any of
+     * its families. Empty family records go with it. Households used in Ayuda or BDRRM
+     * records are kept (archive them instead), so those records still make sense.
+     */
+    public function destroy(Request $request)
+    {
+        $request->validate(['id' => 'required|integer|exists:eb_household,id']);
+
+        $household = Household::with('families')->find($request->id);
+        if (! $household) {
+            return response()->json(['success' => false, 'message' => 'Household not found.'], 404);
+        }
+
+        $familyIds = $household->families->pluck('id');
+        $residents = Citizen::withoutGlobalScopes()->whereIn('familyId', $familyIds)->count();
+        if ($residents > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => "{$household->formatted_id} cannot be deleted: {$residents} resident(s) are still in it. Remove every family head and member first.",
+            ], 422);
+        }
+
+        $usedIn = collect([
+            'Ayuda' => DB::table('eb_ayuda_recipients')->where('household_id', $household->id)->exists(),
+            'BDRRM' => DB::table('eb_bdrrm_evacuees')->where('household_id', $household->id)->exists(),
+        ])->filter()->keys();
+        if ($usedIn->isNotEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => "{$household->formatted_id} cannot be deleted because it is part of " . $usedIn->implode(' and ') . ' records.',
+            ], 422);
+        }
+
+        $label = $household->formatted_id;
+        $address = $household->full_address;
+        DB::transaction(function () use ($household, $familyIds) {
+            Family::whereIn('id', $familyIds)->delete();
+            $household->delete();
+        });
+
+        $this->touchKpi();
+        ActivityLog::record('deleted', 'household', $household->id,
+            "Household {$label} deleted (no residents): {$address}" . ($household->internal ? " ({$household->internal})" : ''),
+            ['families_removed' => $familyIds->count()]
+        );
+
+        return response()->json(['success' => true, 'message' => "Household {$label} deleted."]);
+    }
+
     public function restore(Request $request)
     {
         $request->validate(['id' => 'required|integer|exists:eb_household,id']);
@@ -905,11 +1002,13 @@ class HouseholdController extends Controller
         $query = Household::with(['address', 'householdHead', 'families.head', 'families.members'])
             ->where('is_active', 1)
             ->when($addressId, fn($q) => $q->where('addressId', $addressId))
+            ->ownership($request->input('ownership'))
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($q) use ($search) {
                     $q->where('phaseStreet', 'like', "%$search%")
                       ->orWhere('no', 'like', "%$search%")
                       ->orWhere('internal', 'like', "%$search%")
+                      ->orWhere('owner_name', 'like', "%$search%")
                       ->orWhere('completeAdress', 'like', "%$search%")
                       ->orWhereHas('address', fn($q) => $q->where('description', 'like', "%$search%"))
                       ->orWhereHas('householdHead', fn($q) => $q->searchName($search))
@@ -935,7 +1034,7 @@ class HouseholdController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
 
             fputcsv($out, [
-                'Household ID', 'Zone / Area', 'Full Address', 'Internal Note',
+                'Household ID', 'Zone / Area', 'Full Address', 'Internal Note', 'Ownership', 'House Owner', 'Owner Contact',
                 'Household Head', 'Families', 'Members', 'Total Residents',
                 'Date Created', 'Last Updated',
             ]);
@@ -950,6 +1049,9 @@ class HouseholdController extends Controller
                         $h->address?->description ?? '',
                         $h->full_address,
                         $h->internal ?? '',
+                        Household::OWNERSHIP[$h->ownership] ?? 'Not set',
+                        $h->ownership === 'rented' ? ($h->owner_name ?? '') : '',
+                        $h->ownership === 'rented' ? ($h->owner_contact ?? '') : '',
                         $h->householdHead?->full_name ?? '',
                         $h->families->count(),
                         $members,

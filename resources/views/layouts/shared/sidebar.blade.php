@@ -56,11 +56,15 @@
                 $canUpdates    = auth()->user()?->can('citizens.edit');
                 $pendingUpdates = $canUpdates && \Illuminate\Support\Facades\Schema::hasTable('eb_citizen_update_requests')
                     ? \App\Models\CitizenUpdateRequest::pendingCount() : 0;
-                $citizenGroupVisible = $canCitizens || $canHouseholds || $canTags || $canIds || $canBirthdays || $canRegs || $canUpdates || $canPets;
-                $citizenGroupActive = request()->routeIs('citizens.*') || request()->routeIs('tags.*') || request()->routeIs('birthdays.index') || request()->routeIs('households.*') || request()->routeIs('pets.*');
+                $citizenGroupVisible = $canCitizens || $canHouseholds || $canTags || $canIds || $canBirthdays || $canPets;
+                // Registrations + Detail Updates: their own "Resident Requests" group (pending work from residents).
+                $requestsVisible = $canRegs || $canUpdates;
+                $requestsActive  = request()->routeIs('citizens.registrations.*') || request()->routeIs('citizens.updates.*');
+                $pendingRequests = $pendingRegs + $pendingUpdates;
+                $citizenGroupActive = (request()->routeIs('citizens.*') && ! $requestsActive) || request()->routeIs('tags.*') || request()->routeIs('birthdays.index') || request()->routeIs('households.*') || request()->routeIs('pets.*');
                 // The Barangay section covers the Citizen group + Blotter — show its
                 // title only if the user can access at least one of those.
-                $barangaySectionVisible = $citizenGroupVisible || $canBlotter;
+                $barangaySectionVisible = $citizenGroupVisible || $requestsVisible || $canBlotter;
             @endphp
 
             @if($barangaySectionVisible)
@@ -83,26 +87,6 @@
                     <li class="menu-item {{ request()->routeIs('citizens.inactive') ? 'active' : '' }}">
                         <a href="{{ route('citizens.inactive') }}" class="menu-link">
                             <span class="menu-text">Archive</span>
-                        </a>
-                    </li>
-                    @endif
-                    @if($canRegs)
-                    <li class="menu-item {{ request()->routeIs('citizens.registrations.*') ? 'active' : '' }}">
-                        <a href="{{ route('citizens.registrations.index') }}" class="menu-link">
-                            <span class="menu-text">Registrations</span>
-                            @if($pendingRegs)
-                            <span class="badge bg-warning text-white rounded-full px-1.5 text-[10px] ms-auto">{{ $pendingRegs }}</span>
-                            @endif
-                        </a>
-                    </li>
-                    @endif
-                    @if($canUpdates)
-                    <li class="menu-item {{ request()->routeIs('citizens.updates.*') ? 'active' : '' }}">
-                        <a href="{{ route('citizens.updates.index') }}" class="menu-link">
-                            <span class="menu-text">Detail Updates</span>
-                            @if($pendingUpdates)
-                            <span class="badge bg-warning text-white rounded-full px-1.5 text-[10px] ms-auto">{{ $pendingUpdates }}</span>
-                            @endif
                         </a>
                     </li>
                     @endif
@@ -138,6 +122,41 @@
                     <li class="menu-item {{ request()->routeIs('pets.*') ? 'active' : '' }}">
                         <a href="{{ route('pets.index') }}" class="menu-link">
                             <span class="menu-text">Pets</span>
+                        </a>
+                    </li>
+                    @endif
+                </ul>
+            </li>
+            @endif
+
+            @if($requestsVisible)
+            <li class="menu-item {{ $requestsActive ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
+                    <span class="menu-icon"><i class="mgc_inbox_line"></i></span>
+                    <span class="menu-text">Resident Requests</span>
+                    @if($pendingRequests)
+                    <span class="badge bg-warning text-white rounded-full px-1.5 text-[10px] ms-auto">{{ $pendingRequests }}</span>
+                    @endif
+                    <span class="menu-arrow"></span>
+                </a>
+                <ul class="sub-menu {{ $requestsActive ? '' : 'hidden' }}">
+                    @if($canRegs)
+                    <li class="menu-item {{ request()->routeIs('citizens.registrations.*') ? 'active' : '' }}">
+                        <a href="{{ route('citizens.registrations.index') }}" class="menu-link">
+                            <span class="menu-text">Registrations</span>
+                            @if($pendingRegs)
+                            <span class="badge bg-warning text-white rounded-full px-1.5 text-[10px] ms-auto">{{ $pendingRegs }}</span>
+                            @endif
+                        </a>
+                    </li>
+                    @endif
+                    @if($canUpdates)
+                    <li class="menu-item {{ request()->routeIs('citizens.updates.*') ? 'active' : '' }}">
+                        <a href="{{ route('citizens.updates.index') }}" class="menu-link">
+                            <span class="menu-text">Detail Updates</span>
+                            @if($pendingUpdates)
+                            <span class="badge bg-warning text-white rounded-full px-1.5 text-[10px] ms-auto">{{ $pendingUpdates }}</span>
+                            @endif
                         </a>
                     </li>
                     @endif

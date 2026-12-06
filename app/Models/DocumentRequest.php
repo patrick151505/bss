@@ -278,7 +278,7 @@ class DocumentRequest extends Model
             'middlename'   => $citizen?->mname ?? '',
             'lastname'     => $citizen?->lname ?? '',
             'suffix'       => $citizen?->suffix ?? '',
-            'gender'       => match((int)($citizen?->gender)) { 1 => 'Male', 2 => 'Female', default => '' },
+            'gender'       => $citizen?->gender === null ? '' : ((int) $citizen->gender === 1 ? 'Male' : 'Female'),
             'civil_status' => $civilStatus,
             'birthday'     => $citizen?->bday?->format('F d, Y') ?? '',
             'birthplace'   => $citizen?->bplace ?? '',
@@ -321,7 +321,9 @@ class DocumentRequest extends Model
             // ── Walk-ins: the resident the request is "care of" ──────
             'care_of'         => $request?->care_of_citizen_id ? ($request->careOf?->full_name ?? '') : '',
             'care_of_address' => $request?->care_of_citizen_id ? ($request->careOf?->full_address ?? '') : '',
-        ];
+        ]
+        // Fields the barangay added to citizens (Settings → Citizen Fields): {{ their_key }}
+        + \App\Support\CitizenCustomFields::placeholders($citizen, 'F d, Y');
     }
 
     // Replace {{ tag }} placeholders in $text using the base map (+ optional extra tags).

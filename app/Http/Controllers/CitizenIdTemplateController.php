@@ -43,6 +43,7 @@ class CitizenIdTemplateController extends Controller
             'layout_back'       => 'nullable|array',
             'css_shared'        => 'nullable|string',
             'js_shared'         => 'nullable|string',
+            'font_links'        => 'nullable|string|max:5000',
         ]);
 
         $layoutFront = $request->input('layout_front', []);
@@ -58,6 +59,12 @@ class CitizenIdTemplateController extends Controller
         $tpl->layout_back  = $layoutBack;
         $tpl->html_front   = CitizenIdTemplate::compileLayout($layoutFront);
         $tpl->html_back    = CitizenIdTemplate::compileLayout($layoutBack);
+
+        // Google Fonts links: only fonts.googleapis.com stylesheets are kept.
+        if ($request->has('font_links')) {
+            $tpl->font_links = implode("
+", CitizenIdTemplate::parseFontLinks($request->input('font_links'))) ?: null;
+        }
 
         // Advanced custom CSS/JS is Super-Admin only (it runs unfiltered on print).
         // Other roles can still edit the layout; the stored CSS/JS is left untouched.

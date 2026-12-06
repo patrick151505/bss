@@ -224,6 +224,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('can:households.delete')->group(function () {
             Route::post('archive',              [HouseholdController::class, 'archive'])->name('archive');
             Route::post('restore',              [HouseholdController::class, 'restore'])->name('restore');
+            Route::post('delete',               [HouseholdController::class, 'destroy'])->name('destroy');
         });
 
         // Creating a household or attaching a family/member to one.
@@ -540,6 +541,10 @@ Route::middleware('auth')->group(function () {
     Route::delete('settings/kiosk-slides/{slide}',     [\App\Http\Controllers\KioskSettingsController::class, 'slideDestroy'])->name('settings.kiosk-slides.destroy');
     Route::get('settings/citizen-fields', [SettingController::class, 'citizenFields'])->middleware('can:settings.view')->name('settings.citizen-fields');
     Route::post('settings/citizen-fields', [SettingController::class, 'updateCitizenFields'])->middleware('can:settings.edit')->name('settings.citizen-fields.update');
+    Route::post('settings/citizen-fields/custom', [\App\Http\Controllers\CitizenCustomFieldController::class, 'store'])->middleware('can:settings.edit')->name('settings.citizen-fields.custom.store');
+    Route::put('settings/citizen-fields/custom/{field}', [\App\Http\Controllers\CitizenCustomFieldController::class, 'update'])->middleware('can:settings.edit')->name('settings.citizen-fields.custom.update');
+    Route::delete('settings/citizen-fields/custom/{field}', [\App\Http\Controllers\CitizenCustomFieldController::class, 'destroy'])->middleware('can:settings.edit')->name('settings.citizen-fields.custom.destroy');
+    Route::post('settings/citizen-fields/custom/{field}/move', [\App\Http\Controllers\CitizenCustomFieldController::class, 'move'])->middleware('can:settings.edit')->name('settings.citizen-fields.custom.move');
     Route::get('settings/print-paper', [SettingController::class, 'printPaper'])->middleware('can:settings.view')->name('settings.print-paper');
     Route::post('settings/print-paper', [SettingController::class, 'updatePrintPaper'])->middleware('can:settings.edit')->name('settings.print-paper.update');
 

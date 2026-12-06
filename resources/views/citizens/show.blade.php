@@ -288,6 +288,26 @@
             </div>
         </div>
 
+        {{-- Additional Information (Settings → Citizen Fields → Additional fields) --}}
+        @php $customInfo = \App\Support\CitizenCustomFields::forDisplay($citizen); @endphp
+        @if($customInfo)
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title"><i class="mgc_list_check_line me-2 text-primary"></i>Additional Information</h5>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                    @foreach($customInfo as $label => $value)
+                    <div>
+                        <p class="text-xs text-gray-400 uppercase font-medium mb-0.5">{{ $label }}</p>
+                        <p class="text-sm font-medium text-gray-800 dark:text-gray-200 whitespace-pre-line">{{ $value !== '' ? $value : '—' }}</p>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @endif
+
         {{-- Tags --}}
         <div class="card">
             <div class="card-header flex items-center justify-between">

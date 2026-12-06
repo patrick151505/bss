@@ -2,7 +2,7 @@
     'title'         => 'Citizen Fields',
     'sub_title'     => 'Settings',
     'sub_title_url' => route('settings.index'),
-    'tagline'       => 'Choose which citizen details are required and which must be unique.',
+    'tagline'       => 'Choose which citizen details are required, which must be unique, and add your own fields.',
     'mode'          => $mode ?? '',
     'demo'          => $demo ?? '',
 ])
@@ -145,7 +145,255 @@
 
             </fieldset>
         </form>
+
+        {{-- Additional fields (custom) --}}
+        @php
+            $cfErr = $errors->getBag('customField');
+            $cfJs = $customFields->map(fn ($f) => [
+                'id' => $f->id, 'label' => $f->label, 'key' => $f->key, 'type' => $f->type,
+                'options' => implode("\n", $f->options ?? []), 'help' => $f->help,
+                'is_required' => $f->is_required, 'on_minor' => $f->on_minor, 'is_active' => $f->is_active,
+                'url' => route('settings.citizen-fields.custom.update', $f),
+            ])->keyBy('id');
+        @endphp
+        <div class="card mb-6" id="additional-fields">
+            <div class="card-header">
+                <div class="flex justify-between items-center gap-3 flex-wrap">
+                    <div>
+                        <h5 class="card-title"><i class="mgc_add_circle_line me-2 text-primary"></i>Additional fields</h5>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Your own fields on the citizen forms (e.g. Blood type, TIN, Religion). Each one has a tag you can put on documents and Barangay IDs.</p>
+                    </div>
+                    @if($canEdit)
+                    <button type="button" onclick="openCfModal(null)" class="btn bg-primary text-white"><i class="mgc_add_line me-1"></i> Add Field</button>
+                    @endif
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="table min-w-full text-sm">
+                    <thead class="bg-gray-50 dark:bg-gray-700">
+                        <tr>
+                            @if($canEdit)<th class="px-3 py-3 w-16"></th>@endif
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Field</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Tag</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Type</th>
+                            <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Required</th>
+                            <th class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Status</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Filled in</th>
+                            @if($canEdit)<th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Actions</th>@endif
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                        @forelse($customFields as $i => $f)
+                        <tr>
+                            @if($canEdit)
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                <div class="flex flex-col items-center">
+                                    @foreach(['up' => 'mgc_up_line', 'down' => 'mgc_down_line'] as $dir => $icon)
+                                    <form method="POST" action="{{ route('settings.citizen-fields.custom.move', $f) }}">
+                                        @csrf
+                                        <input type="hidden" name="dir" value="{{ $dir }}">
+                                        <button type="submit" title="Move {{ $dir }}" aria-label="Move {{ $f->label }} {{ $dir }}"
+                                                class="text-gray-400 hover:text-primary disabled:opacity-30 leading-none"
+                                                @disabled(($dir === 'up' && $loop->parent->first) || ($dir === 'down' && $loop->parent->last))>
+                                            <i class="{{ $icon }}"></i>
+                                        </button>
+                                    </form>
+                                    @endforeach
+                                </div>
+                            </td>
+                            @endif
+                            <td class="px-6 py-3 text-gray-800 dark:text-gray-200">
+                                <span class="font-medium">{{ $f->label }}</span>
+                                @if($f->help)<span class="block text-xs text-gray-400">{{ $f->help }}</span>@endif
+                                @if($f->type === 'select')<span class="block text-xs text-gray-400">Choices: {{ implode(', ', $f->options ?? []) }}</span>@endif
+                                @unless($f->on_minor)<span class="block text-xs text-gray-400">Not on the Register Minor form</span>@endunless
+                            </td>
+                            <td class="px-6 py-3">
+                                <code class="px-2 py-0.5 rounded text-[11px] font-mono bg-primary/10 text-primary whitespace-nowrap">&#123;&#123; {{ $f->key }} &#125;&#125;</code>
+                            </td>
+                            <td class="px-6 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{{ $f->typeLabel() }}</td>
+                            <td class="px-6 py-3 text-center">
+                                @if($f->is_required)
+                                    @include('partials.dot-pill', ['tone' => 'red', 'label' => 'Required'])
+                                @else
+                                    <span class="text-xs text-gray-400">Optional</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-3 text-center">
+                                @include('partials.dot-pill', $f->is_active ? ['tone' => 'green', 'label' => 'Shown'] : ['tone' => 'gray', 'label' => 'Hidden'])
+                            </td>
+                            <td class="px-6 py-3 text-right text-gray-700 dark:text-gray-300 whitespace-nowrap">{{ number_format($customUsage[$f->key] ?? 0) }} citizen(s)</td>
+                            @if($canEdit)
+                            <td class="px-6 py-3 text-right whitespace-nowrap">
+                                <button type="button" onclick="openCfModal({{ $f->id }})" class="btn btn-sm bg-primary/25 text-primary hover:bg-primary hover:text-white" title="Edit" aria-label="Edit {{ $f->label }}"><i class="mgc_edit_line"></i></button>
+                                <button type="button" onclick="deleteCf({{ $f->id }}, @js($f->label), {{ (int) ($customUsage[$f->key] ?? 0) }})" class="btn btn-sm bg-danger/25 text-danger hover:bg-danger hover:text-white" title="Delete" aria-label="Delete {{ $f->label }}"><i class="mgc_delete_line"></i></button>
+                                <form id="del-cf-{{ $f->id }}" method="POST" action="{{ route('settings.citizen-fields.custom.destroy', $f) }}" class="hidden">
+                                    @csrf @method('DELETE')
+                                </form>
+                            </td>
+                            @endif
+                        </tr>
+                        @empty
+                        <tr><td colspan="8" class="text-center py-12 text-gray-400">
+                            <i class="mgc_box_3_line text-4xl mb-2 block opacity-30"></i>No additional fields yet.
+                        </td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-6 py-4 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 space-y-1">
+                <p>The fields appear in <strong>Additional Information</strong> on Add Citizen, Edit Citizen and the citizen profile. Put the tag (e.g. <code>&#123;&#123; blood_type &#125;&#125;</code>) in a document template or on the ID card designer to print the citizen's answer.</p>
+                <p><strong>Hidden</strong> fields keep their answers but are left off the forms, and their tags print blank. <strong>Delete</strong> also erases every citizen's answer.</p>
+            </div>
+        </div>
     </div>
 </div>
 
+{{-- Add / edit an additional field --}}
+@if($canEdit)
+<div id="cf-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="cf-modal-title">
+    <div class="absolute inset-0 bg-black/50" onclick="closeCfModal()"></div>
+    <div class="relative flex items-center justify-center min-h-screen p-4 pointer-events-none">
+        <form method="POST" id="cf-form" action="{{ route('settings.citizen-fields.custom.store') }}"
+              class="pointer-events-auto w-full max-w-lg bg-white dark:bg-gray-800 rounded-xl shadow-lg">
+            @csrf
+            <input type="hidden" name="_method" id="cf-method" value="POST">
+            <input type="hidden" name="cf_id" id="cf-id" value="">
+            <div class="flex justify-between items-center py-3 px-4 border-b dark:border-gray-700">
+                <h3 class="font-bold text-gray-800 dark:text-white" id="cf-modal-title">Add Field</h3>
+                <button type="button" onclick="closeCfModal()" aria-label="Close"><i class="mgc_close_line text-xl text-gray-500 dark:text-gray-300"></i></button>
+            </div>
+            <div class="p-4 space-y-3 max-h-[70vh] overflow-y-auto">
+                @if($cfErr->any())
+                <div class="p-3 rounded-lg bg-danger/10 border border-danger/30 text-sm text-danger">{{ $cfErr->first() }}</div>
+                @endif
+                <div>
+                    <label class="form-label text-sm" for="cf-label">Field name <span class="text-danger">*</span></label>
+                    <input type="text" name="label" id="cf-label" class="form-input" maxlength="120" required placeholder="e.g. Blood type">
+                </div>
+                <div>
+                    <label class="form-label text-sm" for="cf-key">Tag for documents and IDs</label>
+                    <div class="flex items-center gap-1 font-mono text-sm">
+                        <span class="text-gray-400">&#123;&#123;</span>
+                        <input type="text" name="key" id="cf-key" class="form-input font-mono" maxlength="40" placeholder="blood_type">
+                        <span class="text-gray-400">&#125;&#125;</span>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-1" id="cf-key-hint">Made from the field name. Small letters, numbers and _ only. It cannot be changed later.</p>
+                </div>
+                <div>
+                    <label class="form-label text-sm" for="cf-type">Type of answer <span class="text-danger">*</span></label>
+                    <select name="type" id="cf-type" class="form-select" onchange="cfTypeChanged()">
+                        @foreach(\App\Models\CitizenCustomField::TYPES as $val => $label)
+                        <option value="{{ $val }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div id="cf-options-wrap" class="hidden">
+                    <label class="form-label text-sm" for="cf-options">Choices <span class="text-danger">*</span></label>
+                    <textarea name="options" id="cf-options" rows="4" class="form-input w-full" placeholder="One per line, e.g.&#10;A+&#10;A-&#10;B+&#10;O+"></textarea>
+                </div>
+                <div>
+                    <label class="form-label text-sm" for="cf-help">Hint <span class="text-xs font-normal text-gray-400">(optional, shown under the field)</span></label>
+                    <input type="text" name="help" id="cf-help" class="form-input" maxlength="255">
+                </div>
+                <div class="space-y-2 pt-1">
+                    <label class="flex items-center gap-3 cursor-pointer text-sm text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" name="is_required" id="cf-required" value="1" class="form-switch text-primary"> Required
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer text-sm text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" name="on_minor" id="cf-minor" value="1" class="form-switch text-primary"> Also on the Register Minor form
+                    </label>
+                    <label id="cf-active-wrap" class="hidden flex items-center gap-3 cursor-pointer text-sm text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" name="is_active" id="cf-active" value="1" class="form-switch text-primary"> Shown on the forms
+                    </label>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 py-3 px-4 border-t dark:border-gray-700">
+                <button type="button" onclick="closeCfModal()" class="btn bg-dark/25 text-slate-900 dark:text-slate-200 hover:bg-dark hover:text-white">Cancel</button>
+                <button type="submit" class="btn bg-primary text-white"><i class="mgc_save_line me-1"></i> Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 @endsection
+
+@push('inline-scripts')
+@if($canEdit)
+<script>
+const CF_FIELDS = @json($cfJs);
+let cfKeyTouched = false;
+
+function cfSlug(s) {
+    return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^[0-9_]+/, '').slice(0, 40);
+}
+function cfTypeChanged() {
+    document.getElementById('cf-options-wrap').classList.toggle('hidden', document.getElementById('cf-type').value !== 'select');
+}
+function openCfModal(id, old) {
+    const f = id ? CF_FIELDS[id] : null;
+    const form = document.getElementById('cf-form');
+    const key = document.getElementById('cf-key');
+    form.reset();
+    const v = old || f || {};
+    form.action = f ? f.url : @json(route('settings.citizen-fields.custom.store'));
+    document.getElementById('cf-method').value = f ? 'PUT' : 'POST';
+    document.getElementById('cf-id').value = f ? f.id : '';
+    document.getElementById('cf-modal-title').textContent = f ? 'Edit Field' : 'Add Field';
+    document.getElementById('cf-label').value = v.label || '';
+    key.value = f ? f.key : (v.key || '');
+    key.readOnly = !!f;
+    key.classList.toggle('bg-gray-100', !!f);
+    key.classList.toggle('dark:bg-gray-700', !!f);
+    document.getElementById('cf-key-hint').textContent = f
+        ? 'The tag cannot be changed, so documents and IDs that use it keep working.'
+        : 'Made from the field name. Small letters, numbers and _ only. It cannot be changed later.';
+    cfKeyTouched = !!(old && old.key);
+    document.getElementById('cf-type').value = v.type || 'text';
+    document.getElementById('cf-options').value = v.options || '';
+    document.getElementById('cf-help').value = v.help || '';
+    document.getElementById('cf-required').checked = !!v.is_required;
+    document.getElementById('cf-minor').checked = !!v.on_minor;
+    document.getElementById('cf-active').checked = f ? !!v.is_active : true;
+    document.getElementById('cf-active-wrap').classList.toggle('hidden', !f);
+    cfTypeChanged();
+    document.getElementById('cf-modal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('cf-label').focus(), 50);
+}
+function closeCfModal() {
+    document.getElementById('cf-modal').classList.add('hidden');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCfModal(); });
+document.getElementById('cf-label').addEventListener('input', e => {
+    const key = document.getElementById('cf-key');
+    if (!key.readOnly && !cfKeyTouched) key.value = cfSlug(e.target.value);
+});
+document.getElementById('cf-key').addEventListener('input', () => { cfKeyTouched = true; });
+
+function deleteCf(id, label, used) {
+    Swal.fire({
+        title: 'Delete "' + label + '"?',
+        text: used > 0
+            ? 'The answers of ' + used + ' citizen' + (used === 1 ? '' : 's') + ' will be erased, and its tag will print blank. To keep the answers, edit the field and turn off "Shown on the forms" instead.'
+            : 'It will be removed from the citizen forms, and its tag will print blank.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, delete',
+        reverseButtons: true,
+        didOpen: () => {
+            document.querySelector('.swal2-confirm').style.setProperty('background-color', '#fa5c7c', 'important');
+        },
+    }).then(r => { if (r.isConfirmed) document.getElementById('del-cf-' + id).submit(); });
+}
+
+@if($cfErr->any())
+@php
+    $cfOld = ['label' => old('label'), 'key' => old('key'), 'type' => old('type'), 'options' => old('options'), 'help' => old('help'),
+              'is_required' => (bool) old('is_required'), 'on_minor' => (bool) old('on_minor'), 'is_active' => (bool) old('is_active')];
+@endphp
+openCfModal({{ (int) old('cf_id') ?: 'null' }}, @json($cfOld));
+@endif
+</script>
+@endif
+@endpush

@@ -79,10 +79,12 @@ class Citizen extends Model
         'walkin_id_type',
         'walkin_id_number',
         'walkin_consent_at',
+        'custom_fields',
     ];
 
     protected $casts = [
         'bday'              => 'date',
+        'custom_fields'     => 'array',
         'year_stay'         => 'date',
         'date_created'      => 'datetime',
         'date_approved'     => 'datetime',

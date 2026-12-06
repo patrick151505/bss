@@ -381,6 +381,22 @@ html[data-mode="dark"] .note-toolbar .note-color-select-btn { border-color: #3f4
                         </div>
                     </div>
 
+                    {{-- Citizen fields the barangay added (Settings → Citizen Fields) --}}
+                    @php $citizenCustom = \App\Support\CitizenCustomFields::all(); @endphp
+                    @if($citizenCustom->isNotEmpty())
+                    <div>
+                        <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1.5">Citizen: Additional Fields</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach($citizenCustom as $cf)
+                            <button type="button" onclick="copyTag('{{ $cf->key }}')" title="{{ $cf->label }}"
+                                    class="px-2 py-0.5 rounded text-[11px] font-mono bg-primary/10 text-primary hover:bg-primary/20 transition">
+                                &#123;&#123; {{ $cf->key }} &#125;&#125;
+                            </button>
+                            @endforeach
+                        </div>
+                    </div>
+                    @endif
+
                     {{-- Date --}}
                     <div>
                         <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1.5">Date Issued</p>

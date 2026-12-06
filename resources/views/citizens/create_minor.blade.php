@@ -231,6 +231,8 @@
                     </p>
                 </div>
             </div>
+
+            @include('citizens._custom-fields', ['form' => 'minor'])
         </div>
 
         {{-- ══ STEP 3: Review ═══════════════════════════════════════════════ --}}

@@ -29,6 +29,7 @@
 
     @include('citizens._duplicate-check', ['except' => $citizen->id, 'gate' => false])
     @include('citizens._field-rules')
+    @include('citizens._ownership-follow', ['followHousehold' => $currentHousehold ?? null])
 
     <div class="grid grid-cols-12 gap-6">
 
@@ -158,6 +159,7 @@
                 <input type="hidden" name="hh_household_id" id="hh_household_id">
                 <input type="hidden" name="hh_family_id"    id="hh_family_id">
                 <input type="hidden" name="hh_relation_id"  id="hh_relation_id">
+                <input type="hidden" name="hh_internal" id="hh_internal" value="{{ old('hh_internal') }}">
             </div>
 
             {{-- Personal Information --}}
@@ -332,6 +334,7 @@
                             <option value="0" {{ old('owner_status', $citizen->owner_status) == 0 ? 'selected' : '' }}>Renter / Others</option>
                         </select>
                         @error('owner_status') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
+                        <p id="owner-follow-note" class="hidden text-xs text-info mt-1"></p>
                     </div>
 
                     <div id="house-owner-wrap" class="{{ (string) old('owner_status', isset($citizen->owner_status) ? (string) $citizen->owner_status : '') === '0' ? '' : 'hidden' }}">
@@ -527,6 +530,8 @@
                 </div>
             </div>
 
+            @include('citizens._custom-fields')
+
         </div>
 
         {{-- ── Right Column ── --}}
@@ -694,6 +699,11 @@
                     <span class="text-4xl block mb-3">🏠</span>
                     <p class="font-bold text-gray-800 dark:text-gray-100 mb-1">New Household will be created</p>
                     <p class="text-sm text-gray-500">A household record will be automatically created using this citizen's saved address. This citizen will be set as the Household Head.</p>
+                </div>
+                <div class="mt-4 text-left">
+                    <label for="hh-internal-input" class="form-label">Unit / Interior <span class="text-xs text-gray-400 font-normal">(optional)</span></label>
+                    <input type="text" id="hh-internal-input" maxlength="100" class="form-input w-full" placeholder="e.g. Bahay sa likod, Unit 2F…">
+                    <p class="text-xs text-gray-400 mt-1">Only when another household already lives at the same address. Each household at one address needs its own Unit / Interior.</p>
                 </div>
             </div>
 
@@ -1006,13 +1016,14 @@ function applyHouseholdAssignment() {
     document.getElementById('hh_household_id').value = hhState.householdId ?? '';
     document.getElementById('hh_family_id').value    = hhState.familyId    ?? '';
     document.getElementById('hh_relation_id').value  = hhState.relationId  ?? '';
+    document.getElementById('hh_internal').value     = hhState.role === 'household_head' ? document.getElementById('hh-internal-input').value.trim() : '';
 
     const roleLabels = { household_head:'Head of Household', family_head:'Head of Family', member:'Family Member' };
     document.getElementById('hh-summary-role').textContent = roleLabels[hhState.role];
 
     if (hhState.role === 'household_head') {
         document.getElementById('hh-summary-main').textContent = 'New household will be created';
-        document.getElementById('hh-summary-sub').textContent  = "Address taken from this citizen's saved address";
+        document.getElementById('hh-summary-sub').textContent  = "Address taken from this citizen's saved address" + (document.getElementById('hh_internal').value ? ' · Unit / Interior: ' + document.getElementById('hh_internal').value : '');
     } else if (hhState.role === 'family_head') {
         document.getElementById('hh-summary-main').textContent = hhState.householdAddr ?? '';
         document.getElementById('hh-summary-sub').textContent  = 'Will be added as a new family head in this household';
@@ -1033,16 +1044,19 @@ function applyHouseholdAssignment() {
 
     // Auto-fill address fields for family_head / member
     fillAddressFromHousehold(hhState.addressData);
+    ownershipFollow(hhState.role === 'household_head' ? null : hhState.addressData, hhState.role === 'household_head');
 
     closeHouseholdModal();
 }
 
 function clearHouseholdAssignment() {
+    ownershipFollow(window.OWNERSHIP_CURRENT);   // back to the household the citizen is in
     document.getElementById('hh_action').value       = '';
     document.getElementById('hh_role').value         = '';
     document.getElementById('hh_household_id').value = '';
     document.getElementById('hh_family_id').value    = '';
     document.getElementById('hh_relation_id').value  = '';
+    document.getElementById('hh_internal').value     = '';
     document.getElementById('hh-summary').classList.add('hidden');
     // Restore current strip if originally assigned
     const cur = document.getElementById('hh-current');
@@ -1053,6 +1067,7 @@ function clearHouseholdAssignment() {
 }
 
 function removeHouseholdAssignment() {
+    ownershipFollow(null);
     document.getElementById('hh_action').value = 'remove';
     document.getElementById('hh_role').value   = '';
     document.getElementById('hh-remove-summary').classList.remove('hidden');

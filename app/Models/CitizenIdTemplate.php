@@ -11,7 +11,7 @@ class CitizenIdTemplate extends Model
     protected $fillable = [
         'orientation_front', 'bg_front', 'html_front', 'layout_front',
         'orientation_back',  'bg_back',  'html_back',  'layout_back',
-        'css_shared', 'js_shared',
+        'css_shared', 'js_shared', 'font_links',
     ];
 
     protected $casts = [
@@ -29,11 +29,56 @@ class CitizenIdTemplate extends Model
      *   kind:     text | field | photo | qr
      *   text:     literal text or placeholder(s) like "ADDRESS: {{address}}"
      *   x,y,w:    position + width in card pixels (324x204 landscape)
-     *   fontSize, bold, italic, align, color, underline
+     *   fontSize, fontFamily, bold, italic, align, color, underline
  *   cssId, cssClass: optional id / class for the template's custom CSS
      */
     /** Flags an element can be limited to ("Show only if" in the designer). */
     public const SHOW_IF = ['pwd', 'solo-parent', 'senior', 'voter'];
+
+    /** Fonts offered without a link (installed on almost every computer). */
+    public const SYSTEM_FONTS = ['Arial', 'Arial Black', 'Times New Roman', 'Georgia', 'Verdana', 'Tahoma', 'Courier New'];
+
+    /**
+     * Google Fonts stylesheet links found in whatever was pasted: the plain link,
+     * the <link href="…"> tag or the @import line Google gives. Anything that is
+     * not a fonts.googleapis.com stylesheet is ignored.
+     */
+    public static function parseFontLinks(?string $text): array
+    {
+        $text = html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5);
+        preg_match_all('~https://fonts\.googleapis\.com/css2?\?[^\s"\'<>()]+~i', $text, $m);
+        return array_values(array_unique($m[0]));
+    }
+
+    /** Font names in the links, e.g. css2?family=Open+Sans:wght@400;700&family=Lora → [Open Sans, Lora]. */
+    public static function fontFamilies(array $links): array
+    {
+        $out = [];
+        foreach ($links as $url) {
+            $query = (string) parse_url($url, PHP_URL_QUERY);
+            foreach (explode('&', $query) as $pair) {
+                [$k, $v] = array_pad(explode('=', $pair, 2), 2, '');
+                if (strtolower($k) !== 'family') continue;
+                foreach (explode('|', urldecode(str_replace('+', ' ', $v))) as $fam) {
+                    $name = self::cleanFontName(explode(':', $fam)[0]);
+                    if ($name !== '') $out[] = $name;
+                }
+            }
+        }
+        return array_values(array_unique($out));
+    }
+
+    /** Letters, numbers, spaces and hyphens only, so a name is safe inside a style attribute. */
+    public static function cleanFontName(?string $name): string
+    {
+        return trim(preg_replace('/\s+/', ' ', preg_replace('/[^A-Za-z0-9 \-]/', '', (string) $name)));
+    }
+
+    /** This template's stylesheet links. */
+    public function fontUrls(): array
+    {
+        return self::parseFontLinks($this->font_links);
+    }
 
     public static function compileLayout(?array $elements): string
     {
@@ -92,6 +137,8 @@ class CitizenIdTemplate extends Model
             // multi-line text sits at a different height when printed.
             $fs   = (float) ($el['fontSize'] ?? 6);
             $style .= "font-size:{$fs}px;line-height:1.15;";
+            $font = self::cleanFontName($el['fontFamily'] ?? '');
+            if ($font !== '') $style .= "font-family:'{$font}','Arial Narrow',Arial,sans-serif;";
             $style .= 'text-align:' . ($el['align'] ?? 'left') . ';';
             if (! empty($el['bold']))      $style .= 'font-weight:bold;';
             if (! empty($el['italic']))    $style .= 'font-style:italic;';

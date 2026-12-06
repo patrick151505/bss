@@ -15,19 +15,24 @@ $bgBackUrl  = $tpl->bg_back  ? asset(str_replace('public/', 'storage/', $tpl->bg
 $fieldGroups = [
     'Name'        => [['full_name','Full name'],['lname','Surname'],['fname','First name'],['mname','Middle name'],['suffix','Suffix']],
     'ID Details'  => [['id_no','ID number'],['date_issued','Date issued'],['valid_until','Valid until'],['since','Member since'],['precinct_no','Precinct no.'],['qrcode_value','QR text']],
-    'Personal'    => [['bday','Birth date'],['gender','Gender']],
+    'Personal'    => [['bday','Birth date'],['bplace','Birthplace'],['gender','Gender']],
     // Each prints its label only when it applies to the citizen (blank otherwise).
     'Sector'      => [['sectors','All sectors'],['pwd','PWD'],['solo_parent','Solo parent'],['senior','Senior citizen']],
     'Contact'     => [['address','Address'],['contact','Contact #']],
     'Emergency'   => [['ic_name','IC name'],['ic_relationship','IC relationship'],['ic_contact','IC contact'],['ic_address','IC address']],
     'Barangay'    => [['brgy_name','Barangay'],['municipality','Municipality'],['province','Province'],['captain','Captain'],['captain_pos','Captain title']],
 ];
+// Fields the barangay added to citizens (Settings → Citizen Fields).
+$citizenCustom = \App\Support\CitizenCustomFields::all();
+if ($citizenCustom->isNotEmpty()) {
+    $fieldGroups['Additional'] = $citizenCustom->map(fn ($f) => [$f->key, $f->label])->all();
+}
 
 // Sample values for the live editor preview (print substitutes the real data).
 $sample = [
     'full_name'=>'DELA CRUZ, JUAN S.','lname'=>'DELA CRUZ','fname'=>'Juan','mname'=>'Santos','suffix'=>'',
     'id_no'=>'EBT-001938','date_issued'=>'July 24, 2026','valid_until'=>'Jul 24, 2028','since'=>'June 2021',
-    'precinct_no'=>'0224D','qrcode_value'=>'abc123','bday'=>'May 01, 1998','gender'=>'MALE',
+    'precinct_no'=>'0224D','qrcode_value'=>'abc123','bday'=>'May 01, 1998','bplace'=>'Cabuyao City, Laguna','gender'=>'MALE',
     'pwd'=>'PWD','solo_parent'=>'SOLO PARENT','senior'=>'SENIOR CITIZEN','sectors'=>'PWD · SOLO PARENT · SENIOR CITIZEN',
     'address'=>'246 Circumferential St. Elsol Subd. Pob. Tres, Cab. Lag.','contact'=>'09761515249',
     'ic_name'=>'Princess Jyra Quirino','ic_relationship'=>'PARTNER','ic_contact'=>'09762680467',
@@ -35,6 +40,9 @@ $sample = [
     'brgy_name'=>'Barangay Tres','municipality'=>'Cabuyao City','province'=>'Laguna',
     'captain'=>'Hon. Antonette M. Hain','captain_pos'=>'Punong Barangay',
 ];
+foreach ($citizenCustom as $f) {
+    $sample[$f->key] = \App\Support\CitizenCustomFields::sample($f);
+}
 @endphp
 
 {{-- ── Top bar ─────────────────────────────────────────────────────────── --}}
@@ -195,6 +203,34 @@ $sample = [
         </div>
         @endforeach
 
+        {{-- ── Fonts: Google Fonts links ─────────────────────────────────── --}}
+        <div class="card">
+            <button type="button" onclick="toggleFonts()"
+                    class="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200">
+                <span class="flex items-center gap-2">
+                    <i class="mgc_font_line text-primary"></i> Fonts (Google Fonts)
+                    <span id="fonts-count" class="text-[10px] font-normal text-gray-400"></span>
+                </span>
+                <i id="fonts-chevron" class="mgc_down_line text-gray-400"></i>
+            </button>
+            <div id="fonts-body" class="hidden px-4 pb-4 space-y-2">
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                    On <a href="https://fonts.google.com" target="_blank" rel="noopener" class="text-primary hover:underline">fonts.google.com</a>,
+                    pick fonts, click <strong>Get font</strong> then <strong>Get embed code</strong>, and paste the link here (the whole
+                    <code>&lt;link …&gt;</code> code or <code>@import</code> line works too). Then select a text on the card and choose the font under <strong>Font</strong>.
+                </p>
+                <label for="font-links" class="sr-only">Google Fonts links</label>
+                <textarea id="font-links" rows="3" spellcheck="false" oninput="fontLinksChanged()"
+                          placeholder="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&amp;display=swap"
+                          class="form-input w-full font-mono text-xs">{{ $tpl->font_links ?? '' }}</textarea>
+                <p id="fonts-found" class="text-xs text-gray-500 dark:text-gray-400"></p>
+                <p class="text-[10px] text-amber-600 dark:text-amber-400 flex items-start gap-1.5">
+                    <i class="mgc_information_line mt-0.5"></i>
+                    The computer that prints the ID needs internet to load these fonts. Without it, the text prints in the normal font.
+                </p>
+            </div>
+        </div>
+
         {{-- ── Advanced: custom CSS + JS (Super Admin only) ──────────────── --}}
         @if($canAdvanced)
         <div class="card">
@@ -257,6 +293,12 @@ $sample = [
                         HTML allowed — e.g. <code>&lt;b&gt;GENDER&lt;/b&gt;: @{{gender}}</code>
                         or <code>&lt;div class="sample"&gt;…&lt;/div&gt;</code>.
                     </p>
+                </div>
+
+                {{-- Font family --}}
+                <div id="prop-family-wrap">
+                    <label for="prop-family" class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Font</label>
+                    <select id="prop-family" class="form-select text-xs mt-1" onchange="applyProp('fontFamily', this.value)"></select>
                 </div>
 
                 {{-- Font size --}}
@@ -418,6 +460,61 @@ const CSRF          = @js(csrf_token());
 const PLACEHOLDER_ALIASES = @js(\App\Models\CitizenId::PLACEHOLDER_ALIASES);
 const SAMPLE_DATA   = @js($sample);            // built-in fallback values
 let   SAMPLE        = Object.assign({}, SAMPLE_DATA);   // active preview values (mutable)
+
+// ── Fonts ──────────────────────────────────────────────────────────────
+// Google Fonts links pasted in the Fonts box; mirrors CitizenIdTemplate::parseFontLinks / fontFamilies.
+const SYSTEM_FONTS = @js(\App\Models\CitizenIdTemplate::SYSTEM_FONTS);
+let GOOGLE_FONTS = [];
+function cleanFontName(v) { return String(v || '').replace(/[^A-Za-z0-9 \-]/g, '').replace(/\s+/g, ' ').trim(); }
+function parseFontLinks(text) {
+    const t = String(text || '').replace(/&amp;/g, '&');
+    return [...new Set(t.match(/https:\/\/fonts\.googleapis\.com\/css2?\?[^\s"'<>()]+/gi) || [])];
+}
+function fontFamilies(links) {
+    const out = [];
+    links.forEach(url => {
+        new URL(url).search.slice(1).split('&').forEach(pair => {
+            const [k, v = ''] = pair.split('=');
+            if (k.toLowerCase() !== 'family') return;
+            decodeURIComponent(v.replace(/\+/g, ' ')).split('|').forEach(f => {
+                const name = cleanFontName(f.split(':')[0]);
+                if (name && !out.includes(name)) out.push(name);
+            });
+        });
+    });
+    return out;
+}
+function loadFontLinks(links) {
+    document.querySelectorAll('link[data-id-font]').forEach(l => { if (!links.includes(l.href)) l.remove(); });
+    links.forEach(href => {
+        if (document.querySelector('link[data-id-font][href="' + CSS.escape(href) + '"]')) return;
+        const l = document.createElement('link');
+        l.rel = 'stylesheet'; l.href = href; l.dataset.idFont = '1';
+        l.onload = () => { ['front', 'back'].forEach(s => renderSide(s)); if (selected) select(selected.side, selected.id); };
+        document.head.appendChild(l);
+    });
+}
+function fontLinksChanged(initial) {
+    const links = parseFontLinks(document.getElementById('font-links').value);
+    GOOGLE_FONTS = fontFamilies(links);
+    loadFontLinks(links);
+    document.getElementById('fonts-found').innerHTML = GOOGLE_FONTS.length
+        ? 'Fonts ready: ' + GOOGLE_FONTS.map(f => '<span style="font-family:\'' + f + '\'" class="font-semibold text-gray-700 dark:text-gray-200">' + f + '</span>').join(', ')
+        : (document.getElementById('font-links').value.trim() ? '<span class="text-danger">No Google Fonts link found. Paste a link that starts with https://fonts.googleapis.com/</span>' : '');
+    document.getElementById('fonts-count').textContent = GOOGLE_FONTS.length ? '(' + GOOGLE_FONTS.length + ')' : '';
+    if (!initial) markDirty();
+    if (selected) syncPanel();
+}
+function fillFontSelect(current) {
+    const sel = document.getElementById('prop-family');
+    const opt = (v, label) => '<option value="' + v + '"' + (v === current ? ' selected' : '') + ' style="font-family:\'' + (v || 'Arial Narrow') + '\'">' + label + '</option>';
+    let html = opt('', 'Default (Arial Narrow)');
+    if (GOOGLE_FONTS.length) html += '<optgroup label="Google Fonts">' + GOOGLE_FONTS.map(f => opt(f, f)).join('') + '</optgroup>';
+    html += '<optgroup label="Standard">' + SYSTEM_FONTS.map(f => opt(f, f)).join('') + '</optgroup>';
+    // A font still used on the card whose link was removed: keep it selectable.
+    if (current && !GOOGLE_FONTS.includes(current) && !SYSTEM_FONTS.includes(current)) html += opt(current, current + ' (link missing)');
+    sel.innerHTML = html;
+}
 
 // Builds a double-brace placeholder string (braces split so Blade never parses them).
 const OB = '{' + '{', CB = '}' + '}';
@@ -651,6 +748,7 @@ function renderSide(side) {
             node.innerHTML = '<div class="el-sig">SIGNATURE</div>';
         } else {
             node.style.fontSize   = (el.fontSize * SCALE) + 'px';
+            node.style.fontFamily = el.fontFamily ? "'" + cleanFontName(el.fontFamily) + "', 'Arial Narrow', Arial, sans-serif" : '';
             node.style.textAlign  = el.align || 'left';
             node.style.fontWeight = el.bold ? 'bold' : 'normal';
             node.style.fontStyle  = el.italic ? 'italic' : 'normal';
@@ -699,7 +797,7 @@ function syncPanel() {
     if (!el) { deselect(); return; }
 
     const isText = el.kind === 'text' || el.kind === 'field';
-    ['prop-text-wrap','prop-font-wrap','prop-style-wrap','prop-align-wrap','prop-color-wrap']
+    ['prop-text-wrap','prop-family-wrap','prop-font-wrap','prop-style-wrap','prop-align-wrap','prop-color-wrap']
         .forEach(id => document.getElementById(id).classList.toggle('hidden', !isText));
 
     document.getElementById('props-title').textContent =
@@ -708,6 +806,7 @@ function syncPanel() {
 
     if (isText) {
         document.getElementById('prop-text').value = el.text || '';
+        fillFontSelect(el.fontFamily || '');
         document.getElementById('prop-font').value = el.fontSize || 6;
         document.getElementById('prop-font-num').value = el.fontSize || 6;
         document.getElementById('prop-bold').classList.toggle('bg-primary', !!el.bold);
@@ -1143,6 +1242,7 @@ function saveTemplate() {
             layout_back:  clean(state.back.els),
             css_shared: cssBox ? cssBox.value : undefined,
             js_shared:  document.getElementById('js-shared')?.value,
+            font_links: document.getElementById('font-links').value,
         }),
     }).then(r=>r.json()).then(()=> {
         clearDirty();
@@ -1356,6 +1456,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ── Advanced panel ─────────────────────────────────────────────────────
+function toggleFonts() {
+    const body = document.getElementById('fonts-body');
+    const chev = document.getElementById('fonts-chevron');
+    const open = body.classList.contains('hidden');
+    body.classList.toggle('hidden', !open);
+    chev.classList.toggle('mgc_down_line', !open);
+    chev.classList.toggle('mgc_up_line', open);
+}
 function toggleAdvanced() {
     const body = document.getElementById('adv-body');
     const chev = document.getElementById('adv-chevron');
@@ -1382,6 +1490,7 @@ if (cssBox) { cssBox.addEventListener('input', applyUserCss); applyUserCss(); }
 // setZoom() renders, so this stands in for the initial renderAll().
 restoreZoomPref();
 restoreGridPref();   // after the first render, so both canvases exist
+fontLinksChanged(true);   // load saved Google Fonts
 </script>
 <style>
 .id-canvas { image-rendering:auto; }
