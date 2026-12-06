@@ -144,7 +144,7 @@ class EventController extends Controller
 
     public function create()
     {
-        $addresses = Address::where('is_active', true)->orderBy('description')->get();
+        $addresses = Address::where('is_active', true)->ordered()->get();
         $tags      = \App\Models\Tag::orderBy('name')->get(['id', 'name', 'color']);
         return view('events.create', compact('addresses', 'tags'));
     }
@@ -192,7 +192,7 @@ class EventController extends Controller
     {
         $addresses = Address::where('is_active', true)
             ->when($event->restrictsAddresses(), fn($q) => $q->whereIn('id', $event->allowedAddressIds()))
-            ->orderBy('description')->get();
+            ->ordered()->get();
         return view('events.show', compact('event', 'addresses'));
     }
 
@@ -322,7 +322,7 @@ class EventController extends Controller
 
     public function edit(Event $event)
     {
-        $addresses = Address::where('is_active', true)->orderBy('description')->get();
+        $addresses = Address::where('is_active', true)->ordered()->get();
         $tags      = \App\Models\Tag::orderBy('name')->get(['id', 'name', 'color']);
         return view('events.edit', compact('event', 'addresses', 'tags'));
     }

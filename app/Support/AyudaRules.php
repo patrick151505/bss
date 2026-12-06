@@ -59,7 +59,7 @@ class AyudaRules
         $lines = [];
         $lines[] = $who->isEmpty() ? 'All residents' : $who->implode($r['match'] === 'all' ? ' and ' : ' or ');
         if ($r['zones']) {
-            $lines[] = 'In ' . Address::withoutGlobalScope(ZoneAccess::SCOPE)->whereIn('id', $r['zones'])->orderBy('description')->pluck('description')->implode(', ');
+            $lines[] = 'In ' . Address::withoutGlobalScope(ZoneAccess::SCOPE)->whereIn('id', $r['zones'])->ordered()->pluck('description')->implode(', ');
         }
         if ($r['age_min'] !== null || $r['age_max'] !== null) {
             $lines[] = match (true) {

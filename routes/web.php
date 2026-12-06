@@ -558,6 +558,8 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/addresses', [AddressController::class, 'index'])->middleware('can:addresses.view')->name('addresses.index');
     Route::post('settings/addresses', [AddressController::class, 'store'])->middleware('can:addresses.create')->name('addresses.store');
     Route::put('settings/addresses/{address}', [AddressController::class, 'update'])->middleware('can:addresses.edit')->name('addresses.update');
+    Route::patch('settings/addresses/reorder', [AddressController::class, 'reorder'])->middleware('can:addresses.edit')->name('addresses.reorder');
+    Route::post('settings/addresses/sort-az', [AddressController::class, 'sortAz'])->middleware('can:addresses.edit')->name('addresses.sort-az');
     Route::patch('settings/addresses/{address}/toggle', [AddressController::class, 'toggleActive'])->middleware('can:addresses.edit')->name('addresses.toggle');
 
     // Budget module — Pro plan only (SUBSCRIPTION_PLAN in .env; see config/plan.php)

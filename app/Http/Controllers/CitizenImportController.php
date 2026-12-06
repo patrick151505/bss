@@ -36,7 +36,7 @@ class CitizenImportController extends Controller
 
         return view('citizens.import.form', [
             'columns'       => $columns,
-            'zones'         => Address::where('is_active', true)->orderBy('description')->get(),
+            'zones'         => Address::where('is_active', true)->ordered()->get(),
             'civilStatuses' => CivilStatus::orderBy('id')->pluck('description'),
             'approves'      => auth()->user()->can('citizens.approve'),
             'photoRequired' => CitizenFieldRules::required('profile'),

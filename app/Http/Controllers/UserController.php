@@ -32,7 +32,7 @@ class UserController extends Controller
 
         // Every zone, for the "Zones this account can see" picker (Super Admin only).
         $zones = \App\Models\Address::withoutGlobalScope(\App\Support\ZoneAccess::SCOPE)
-            ->orderBy('description')->get(['id', 'description', 'is_active']);
+            ->ordered()->get(['id', 'description', 'is_active']);
 
         return view('users.index', compact('users', 'roles', 'landingRoutes', 'rolePermissions', 'canAssignRoles', 'roleGiver', 'zones'));
     }

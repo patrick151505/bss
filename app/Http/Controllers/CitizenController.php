@@ -75,7 +75,7 @@ class CitizenController extends Controller
             'sort'            => $sort,
             'dir'             => $dir,
             'civilStatuses'   => CivilStatus::orderBy('description')->get(),
-            'addresses'       => Address::where('is_active', true)->orderBy('description')->get(),
+            'addresses'       => Address::where('is_active', true)->ordered()->get(),
             'approvalStatuses'=> ApprovalStatus::orderBy('id')->get(),
             'allTags'         => \App\Models\Tag::orderBy('name')->get(),
             'stats'           => $this->listStats($filters),
@@ -416,7 +416,7 @@ class CitizenController extends Controller
     {
         return view('citizens.create', [
             'civilStatuses'   => CivilStatus::orderBy('description')->get(),
-            'addresses'       => Address::where('is_active', true)->orderBy('description')->get(),
+            'addresses'       => Address::where('is_active', true)->ordered()->get(),
             'approvalStatuses'=> ApprovalStatus::orderBy('id')->get(),
             'relations'       => Relation::orderBy('description')->get(),
             'allTags'         => \App\Models\Tag::orderBy('name')->get(),
@@ -744,7 +744,7 @@ class CitizenController extends Controller
         return view('citizens.edit', [
             'citizen'          => $citizen,
             'civilStatuses'    => CivilStatus::orderBy('description')->get(),
-            'addresses'        => Address::where('is_active', true)->orderBy('description')->get(),
+            'addresses'        => Address::where('is_active', true)->ordered()->get(),
             'approvalStatuses' => ApprovalStatus::orderBy('id')->get(),
             'relations'        => Relation::orderBy('description')->get(),
             'currentFamily'    => $currentFamily,
@@ -1456,7 +1456,7 @@ class CitizenController extends Controller
         $soloParents = Citizen::where('is_active', 1)->where('is_soloparents', 1)->count();
 
         // Sectors by zone
-        $allZones = Address::where('is_active', true)->orderBy('description')->get();
+        $allZones = Address::where('is_active', true)->ordered()->get();
         $sectorsZoneLabels = $allZones->pluck('description')->toArray();
         $sectorsPwd = $sectorsSolo = $sectorsSenior = [];
         foreach ($allZones as $zone) {
@@ -1550,7 +1550,7 @@ class CitizenController extends Controller
     public function createMinor()
     {
         return view('citizens.create_minor', [
-            'addresses'       => Address::where('is_active', true)->orderBy('description')->get(),
+            'addresses'       => Address::where('is_active', true)->ordered()->get(),
             'approvalStatuses'=> ApprovalStatus::orderBy('id')->get(),
             'relations'       => Relation::orderBy('description')->get(),
         ]);

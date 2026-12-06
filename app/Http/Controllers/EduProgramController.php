@@ -86,7 +86,7 @@ class EduProgramController extends Controller
 
         $counts = $program->applications()->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
         $released = (float) EduRelease::whereIn('application_id', $program->applications()->select('id'))->sum('amount');
-        $zones = Address::orderBy('description')->get(['id', 'description']);
+        $zones = Address::ordered()->get(['id', 'description']);
 
         return view('education.programs.show', compact('program', 'applications', 'counts', 'released', 'zones'));
     }

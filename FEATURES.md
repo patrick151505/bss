@@ -393,7 +393,7 @@ The sidebar, buttons and the citizen activity pop-up only show what the role all
 - **Print Paper** (its own page in Settings): choose the paper template from Documents → Paper Templates, and either follow its latest version or pin one, for each printout: Blotter Report, Inventory Release Slip, Document Fee Summary and Health Check-up Record. "None" uses the plain barangay header. Changes are written to the activity log.
 - **Backups** (Super Admin only): every Friday at 2:00 AM the database and all uploads are saved in one AES-256 password-protected ZIP, kept on the server and copied to Google Drive in a folder named after the barangay (drive.file access only), only the newest 4 backups kept in both places. Shows last good backup, server timer status, Back up now, Download and Drive links; emails every Super Admin when a backup fails. Restore is done by IT on the server.
 - **Citizen Fields**: which citizen details are required or must be unique, whether the duplicate check uses the middle name, and the barangay's own additional fields (see Citizen Records).
-- **Zones & Addresses**: add, edit and switch off zones or subdivisions.
+- **Zones & Addresses**: add, edit and switch off zones or subdivisions. Drag zones into any order (an **A–Z** button puts them back in name order, with PUROK 2 before PUROK 10); every zone list in the system (citizen forms, filters, reports, kiosk, registration links, user zones) follows that order. New zones go to the end.
 - **Officials**: list of barangay officials with position, description and display order.
 - Shortcuts to Users, Roles, Paper Templates and the ID Template Designer.
 - **Login History**: button on the Users page, see section 1.

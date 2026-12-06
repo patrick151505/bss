@@ -53,7 +53,7 @@ class Event extends Model
     public function allowedAddresses()
     {
         return $this->restrictsAddresses()
-            ? Address::whereIn('id', $this->allowedAddressIds())->orderBy('description')->get()
+            ? Address::whereIn('id', $this->allowedAddressIds())->ordered()->get()
             : collect();
     }
 

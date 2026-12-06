@@ -26,7 +26,7 @@ class BlotterReportController extends Controller
     {
         $f = $this->filters($request);
         return view('blotter.reports', $f + $this->report($f) + [
-            'zones' => Address::orderBy('description')->get(['id', 'description']),
+            'zones' => Address::ordered()->get(['id', 'description']),
             'types' => $this->types(),
         ]);
     }

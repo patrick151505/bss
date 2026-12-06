@@ -39,7 +39,7 @@ class PublicRegistrationController extends Controller
 
         return view('registration.form', [
             'link'          => $link,
-            'addresses'     => Address::where('is_active', 1)->orderBy('description')->get(),
+            'addresses'     => Address::where('is_active', 1)->ordered()->get(),
             'civilStatuses' => CivilStatus::orderBy('id')->get(),
         ]);
     }

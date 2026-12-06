@@ -19,7 +19,7 @@ class EducationController extends Controller
     {
         $programs    = EduProgram::ordered()->get();
         $schoolYears = $programs->pluck('school_year')->filter()->unique()->sortDesc()->values();
-        $zones       = Address::orderBy('description')->get(['id', 'description']);
+        $zones       = Address::ordered()->get(['id', 'description']);
 
         $programId  = $request->integer('program') ?: null;
         $schoolYear = $programId ? null : ($request->input('sy') ?: null);

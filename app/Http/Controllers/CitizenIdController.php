@@ -36,7 +36,7 @@ class CitizenIdController extends Controller
 
         $perPage   = in_array($request->show, [5, 10, 20, 50, 100]) ? (int) $request->show : 10;
         $ids       = $query->paginate($perPage)->withQueryString();
-        $addresses = Address::where('is_active', true)->orderBy('description')->get();
+        $addresses = Address::where('is_active', true)->ordered()->get();
 
         // KPI stats — IDs created per period (across all IDs, not the filtered page).
         $stats = [

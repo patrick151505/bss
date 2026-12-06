@@ -50,12 +50,34 @@
         <div class="card">
             <div class="card-header flex items-center justify-between">
                 <h5 class="card-title"><i class="mgc_map_line me-2 text-primary"></i>Zones / Areas</h5>
-                <span class="text-xs text-gray-400">{{ $addresses->count() }} zones</span>
+                <div class="flex items-center gap-3">
+                    <span id="order-saved" class="hidden text-xs text-success font-medium"><i class="mgc_check_line"></i> Order saved</span>
+                    <span class="text-xs text-gray-400">{{ $addresses->count() }} zones</span>
+                    @can('addresses.edit')
+                    @if($addresses->count() > 1)
+                    <form id="sort-az-form" action="{{ route('addresses.sort-az') }}" method="POST">
+                        @csrf
+                        <button type="button" onclick="sortZonesAz()" class="btn btn-sm bg-dark/25 text-slate-900 dark:text-slate-200 hover:bg-dark hover:text-white"
+                                title="Put every zone back in A–Z order">
+                            <i class="mgc_sort_ascending_line"></i> A–Z
+                        </button>
+                    </form>
+                    @endif
+                    @endcan
+                </div>
             </div>
+            @can('addresses.edit')
+            @if($addresses->count() > 1)
+            <p class="px-5 pt-3 text-xs text-gray-500 dark:text-gray-400">
+                <i class="mgc_information_line"></i> Drag <i class="mgc_menu_line"></i> to change the order. Zone lists everywhere (citizen forms, filters, reports, kiosk) follow this order.
+            </p>
+            @endif
+            @endcan
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
                     <thead class="bg-gray-50 dark:bg-gray-700">
                         <tr>
+                            <th class="ps-5 pe-1 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400 w-14">#</th>
                             <th class="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Name / Description</th>
                             <th class="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400 w-32">Type</th>
                             <th class="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Required Fields</th>
@@ -64,7 +86,7 @@
                             <th class="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-400 w-20">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                    <tbody id="zone-rows" class="divide-y divide-gray-100 dark:divide-gray-700">
                         @forelse($addresses as $addr)
                         @php
                             $typeLabel = match($addr->is_subd) {
@@ -77,7 +99,16 @@
                                 : [];
                             $ruleLabels = ['blk' => 'Block', 'lot' => 'Lot', 'phase' => 'Phase'];
                         @endphp
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40 {{ !$addr->is_active ? 'opacity-50' : '' }}" id="row-{{ $addr->id }}">
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40 {{ !$addr->is_active ? 'opacity-50' : '' }}" id="row-{{ $addr->id }}" data-id="{{ $addr->id }}">
+                            <td class="ps-5 pe-1 py-3 text-gray-400 whitespace-nowrap">
+                                @can('addresses.edit')
+                                <span class="drag-handle inline-flex items-center gap-1.5 select-none" style="cursor:move" title="Drag to move">
+                                    <i class="mgc_menu_line text-base"></i><span class="row-no text-xs">{{ $loop->iteration }}</span>
+                                </span>
+                                @else
+                                <span class="text-xs">{{ $loop->iteration }}</span>
+                                @endcan
+                            </td>
                             <td class="px-5 py-3 font-medium text-gray-800 dark:text-gray-100">
                                 {{ $addr->description }}
                                 @if(!$addr->is_active)
@@ -142,7 +173,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-12 text-center text-gray-400">
+                            <td colspan="7" class="px-5 py-12 text-center text-gray-400">
                                 <i class="mgc_map_line text-4xl mb-2 block opacity-30"></i>
                                 No zones yet. Add one on the right.
                             </td>
@@ -259,6 +290,53 @@
 @endsection
 
 @push('inline-scripts')
+@can('addresses.edit')
+<script src="{{ asset('js/sortable.min.js') }}"></script>
+<script>
+(function () {
+    const body = document.getElementById('zone-rows');
+    if (!body || !window.Sortable || body.querySelectorAll('tr[data-id]').length < 2) return;
+    let timer;
+    Sortable.create(body, {
+        handle: '.drag-handle',
+        animation: 150,
+        ghostClass: 'opacity-50',
+        onEnd: function () {
+            const rows = [...body.querySelectorAll('tr[data-id]')];
+            rows.forEach((tr, i) => { const n = tr.querySelector('.row-no'); if (n) n.textContent = i + 1; });
+            fetch(@json(route('addresses.reorder')), {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: JSON.stringify({ ids: rows.map(tr => +tr.dataset.id) }),
+            }).then(r => {
+                if (!r.ok) throw new Error();
+                const s = document.getElementById('order-saved');
+                s.classList.remove('hidden');
+                clearTimeout(timer);
+                timer = setTimeout(() => s.classList.add('hidden'), 2000);
+            }).catch(() => Swal.fire({ title: 'The order was not saved', text: 'Refresh the page and try again.', icon: 'error',
+                didOpen: () => document.querySelector('.swal2-confirm').style.setProperty('background-color', '#727cf5', 'important') }));
+        },
+    });
+})();
+
+function sortZonesAz() {
+    Swal.fire({
+        title: 'Sort zones A to Z?',
+        text: 'Your drag-and-drop order will be replaced. PUROK 2 will come before PUROK 10.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, sort A to Z',
+        reverseButtons: true,
+        didOpen: () => document.querySelector('.swal2-confirm').style.setProperty('background-color', '#727cf5', 'important'),
+    }).then(r => { if (r.isConfirmed) document.getElementById('sort-az-form').submit(); });
+}
+</script>
+@endcan
 <script>
 let editingId = null;
 

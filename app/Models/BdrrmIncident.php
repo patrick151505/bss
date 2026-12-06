@@ -80,6 +80,6 @@ class BdrrmIncident extends Model
     public function zoneNames(): string
     {
         $ids = $this->zoneIds();
-        return $ids ? Address::withoutGlobalScope(ZoneAccess::SCOPE)->whereIn('id', $ids)->orderBy('description')->pluck('description')->implode(', ') : 'All zones';
+        return $ids ? Address::withoutGlobalScope(ZoneAccess::SCOPE)->whereIn('id', $ids)->ordered()->pluck('description')->implode(', ') : 'All zones';
     }
 }

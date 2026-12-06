@@ -45,6 +45,7 @@ return [
             ['type' => 'improved', 'module' => 'System', 'text' => 'The side menu is now always dark, in light mode too, and the floating theme settings button is gone from every page. Switch light or dark mode with the moon button at the top.'],
             ['type' => 'improved', 'module' => 'System', 'text' => 'On phones, the menu now slides in from the left instead of the right, and the top bar is always dark (in light mode too) to match it.'],
             ['type' => 'improved', 'module' => 'System', 'text' => 'The top bar now shows the barangay and municipality logos (from Settings) where the search button used to be.'],
+            ['type' => 'new', 'module' => 'Settings', 'text' => 'Settings, Zones: drag zones into any order. Every zone list (citizen forms, filters, reports, the kiosk and the online registration form) follows that order, and an A to Z button puts them back in name order with PUROK 2 before PUROK 10. New zones go to the end of the list.'],
             ['type' => 'improved', 'module' => 'Settings', 'text' => 'Uploading the barangay or municipal logo now opens the same picture positioner as citizen photos: drag, zoom, center, rotate or straighten it. The logo is saved as a see-through PNG, so it shows without a white box, and the whole logo is shown instead of being cut into a circle.'],
         ],
     ],

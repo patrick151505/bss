@@ -117,7 +117,7 @@ class AyudaReportController extends Controller
         return [
             'years' => $years, 'year' => $year, 'ayudaId' => $ayudaId, 'zoneId' => $zoneId,
             'allAyudas' => $all, 'ayudas' => $ayudas, 'base' => $base,
-            'zones' => Address::orderBy('description')->get(['id', 'description']),
+            'zones' => Address::ordered()->get(['id', 'description']),
             'zoneNames' => Address::withoutGlobalScope(ZoneAccess::SCOPE)->pluck('description', 'id'),
             'filters' => array_filter(['year' => $year, 'ayuda' => $ayudaId, 'zone' => $zoneId]),
         ];

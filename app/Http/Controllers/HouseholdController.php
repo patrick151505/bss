@@ -19,7 +19,7 @@ class HouseholdController extends Controller
 
     public function index()
     {
-        $addresses = Address::where('is_active', true)->orderBy('description')->get();
+        $addresses = Address::where('is_active', true)->ordered()->get();
         $relations = Relation::orderBy('description')->get();
         return view('households.index', compact('addresses', 'relations'));
     }

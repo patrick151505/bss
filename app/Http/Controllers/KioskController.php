@@ -47,7 +47,7 @@ class KioskController extends Controller
             'slides' => KioskSlide::forScreen(),
             'brgy'   => \App\Models\Setting::instance(),
             // For the "Update my details" form.
-            'zones'  => \App\Models\Address::where('is_active', 1)->orderBy('description')->get(['id', 'description', 'is_subd', 'rules_required']),
+            'zones'  => \App\Models\Address::where('is_active', 1)->ordered()->get(['id', 'description', 'is_subd', 'rules_required']),
             'civils' => \App\Models\CivilStatus::orderBy('id')->get(['id', 'description']),
         ]);
     }

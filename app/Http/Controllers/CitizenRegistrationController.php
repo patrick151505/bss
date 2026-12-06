@@ -44,7 +44,7 @@ class CitizenRegistrationController extends Controller
             'duplicates' => $registration->status === 'pending' ? $registration->possibleDuplicates() : collect(),
             'zone'       => Address::find($registration->field('address')),
             'civil'      => CivilStatus::find($registration->field('civil_status')),
-            'addresses'     => Address::where('is_active', 1)->orderBy('description')->get(),
+            'addresses'     => Address::where('is_active', 1)->ordered()->get(),
             'civilStatuses' => CivilStatus::orderBy('id')->get(),
         ]);
     }

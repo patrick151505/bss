@@ -27,7 +27,7 @@ class HealthReportController extends Controller
     {
         $f = $this->filters($request);
         return view('health.reports', $f + $this->report($f) + [
-            'zones' => Address::orderBy('description')->get(['id', 'description']),
+            'zones' => Address::ordered()->get(['id', 'description']),
             'types' => HealthCheckupType::ordered()->pluck('name')
                 ->merge(HealthCheckup::whereNotNull('checkup_type')->distinct()->pluck('checkup_type'))
                 ->unique(fn ($n) => mb_strtolower($n))->values(),

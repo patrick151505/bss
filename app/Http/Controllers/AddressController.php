@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Address;
+use App\Models\ActivityLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AddressController extends Controller
 {
     public function index()
     {
-        $addresses = Address::withCount('citizens')->orderBy('description')->get();
+        $addresses = Address::withCount('citizens')->ordered()->get();
         return view('settings.addresses', compact('addresses'));
     }
 
@@ -54,6 +56,36 @@ class AddressController extends Controller
         $address->update(['is_active' => !$address->is_active]);
         $status = $address->is_active ? 'activated' : 'deactivated';
         return back()->with('success', "\"{$address->description}\" {$status}.");
+    }
+
+    /** Save the drag-and-drop order. Zones not sent (another account's zones) keep their place after. */
+    public function reorder(Request $request)
+    {
+        $data = $request->validate(['ids' => 'required|array', 'ids.*' => 'integer']);
+
+        DB::transaction(function () use ($data) {
+            $n = 0;
+            foreach ($data['ids'] as $id) {
+                Address::withoutGlobalScopes()->whereKey($id)->update(['sort_order' => ++$n]);
+            }
+            Address::withoutGlobalScopes()->whereNotIn('id', $data['ids'])->ordered()->get(['id'])
+                ->each(fn ($a) => Address::withoutGlobalScopes()->whereKey($a->id)->update(['sort_order' => ++$n]));
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Put every zone back in A–Z order (natural: PUROK 2 before PUROK 10). */
+    public function sortAz()
+    {
+        DB::transaction(function () {
+            Address::withoutGlobalScopes()->get(['id', 'description'])
+                ->sort(fn ($a, $b) => strnatcasecmp($a->description, $b->description))->values()
+                ->each(fn ($a, $i) => Address::withoutGlobalScopes()->whereKey($a->id)->update(['sort_order' => $i + 1]));
+        });
+        ActivityLog::record('updated', 'Address', null, 'Sorted the zones A to Z');
+
+        return back()->with('success', 'Zones sorted A to Z.');
     }
 
     private function buildRules(Request $request): string

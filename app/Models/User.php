@@ -121,6 +121,6 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Address::class, 'eb_user_zones', 'user_id', 'address_id')
             ->withoutGlobalScope(\App\Support\ZoneAccess::SCOPE)
-            ->orderBy('description');
+            ->ordered();
     }
 }

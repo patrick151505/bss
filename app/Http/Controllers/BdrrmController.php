@@ -120,7 +120,7 @@ class BdrrmController extends Controller
     {
         return [
             'incident' => $incident,
-            'zones'    => Address::withoutGlobalScope(ZoneAccess::SCOPE)->orderBy('description')->get(['id', 'description']),
+            'zones'    => Address::withoutGlobalScope(ZoneAccess::SCOPE)->ordered()->get(['id', 'description']),
             'centers'  => BdrrmCenter::with('zone')->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $incident->exists ? $incident->centers->pluck('id') : []))
                 ->orderBy('name')->get(),
         ];
@@ -131,7 +131,7 @@ class BdrrmController extends Controller
     public function centers()
     {
         $centers = BdrrmCenter::with('zone')->withCount('incidents')->orderByDesc('is_active')->orderBy('name')->get();
-        $zones = Address::withoutGlobalScope(ZoneAccess::SCOPE)->orderBy('description')->get(['id', 'description']);
+        $zones = Address::withoutGlobalScope(ZoneAccess::SCOPE)->ordered()->get(['id', 'description']);
         return view('bdrrm.centers', compact('centers', 'zones'));
     }
 

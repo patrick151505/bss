@@ -30,7 +30,7 @@ class EduApplicationController extends Controller
             ->orderByDesc('id')->paginate(30)->withQueryString();
 
         $programs = EduProgram::ordered()->get(['id', 'name', 'school_year', 'term', 'status']);
-        $zones    = Address::orderBy('description')->get(['id', 'description']);
+        $zones    = Address::ordered()->get(['id', 'description']);
 
         return view('education.applications.index', compact('applications', 'programs', 'zones'));
     }

@@ -208,7 +208,7 @@ class BdrrmEvacueeController extends Controller
     {
         $incident->load('centers');
         $evacuees = $this->filtered($request, $incident)->paginate(50)->withQueryString();
-        $zones = Address::orderBy('description')->get(['id', 'description']);
+        $zones = Address::ordered()->get(['id', 'description']);
         return view('bdrrm.evacuees', compact('incident', 'evacuees', 'zones'));
     }
 

@@ -85,7 +85,7 @@ class AyudaController extends Controller
         ];
         $totals['left'] = $totals['total'] - $totals['claimed'];
         $totals['amount'] = $ayuda->givesCash() ? $totals['claimed'] * (float) $ayuda->amount : 0;
-        $zones = Address::orderBy('description')->get(['id', 'description']);
+        $zones = Address::ordered()->get(['id', 'description']);
         $stock = $this->stockSummary($ayuda, $totals);
 
         return view('ayuda.show', compact('ayuda', 'recipients', 'perZone', 'totals', 'zones', 'stock'));
@@ -572,7 +572,7 @@ class AyudaController extends Controller
                 ->orderBy('name')->get(['id', 'name', 'unit', 'stock', 'category_id']),
             'hasClaims' => $ayuda->exists && $this->claimedCount($ayuda) > 0,
             'ayuda' => $ayuda,
-            'zones' => Address::withoutGlobalScope(ZoneAccess::SCOPE)->where('is_active', true)->orderBy('description')->get(['id', 'description']),
+            'zones' => Address::withoutGlobalScope(ZoneAccess::SCOPE)->where('is_active', true)->ordered()->get(['id', 'description']),
             'tags'  => Tag::orderBy('name')->get(['id', 'name', 'color']),
             'hasList' => $ayuda->exists && AyudaRecipient::withoutGlobalScope(ZoneAccess::SCOPE)->where('ayuda_id', $ayuda->id)->exists(),
         ];
