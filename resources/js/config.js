@@ -22,7 +22,7 @@
             color: "light",
         },
         menu: {
-            color: "light",
+            color: "dark",   // the side menu is always dark, in light mode too
         },
         sidenav: {
             view: "default"
@@ -39,15 +39,19 @@
     config.layout.position = html.getAttribute("data-layout-position") || defaultConfig.layout.position;
     config.topbar.color = html.getAttribute("data-topbar-color") || defaultConfig.topbar.color;
     config.menu.color = html.getAttribute("data-menu-color") || defaultConfig.menu.color;
-    config.sidenav.view = html.getAttribute("data-sidenav-view") || defaultConfig.sidenav.view;
+    // The pre-paint script may already have applied the remembered collapse; the
+    // page's own view is then kept in data-sidenav-base.
+    var baseView = html.getAttribute("data-sidenav-base") || html.getAttribute("data-sidenav-view");
+    config.sidenav.view = baseView || defaultConfig.sidenav.view;
 
     window.defaultConfig = JSON.parse(JSON.stringify(config));
 
     if (savedConfig !== null) {
         config = JSON.parse(savedConfig);
-        config.sidenav.view = html.getAttribute("data-sidenav-view") || defaultConfig.sidenav.view;
+        config.sidenav.view = baseView || defaultConfig.sidenav.view;
     }
 
+    config.menu.color = "dark";   // ignore an older saved "light" menu choice
     window.config = config;
 
 
@@ -62,7 +66,10 @@
         if (window.innerWidth <= 1140) {
             html.setAttribute("data-sidenav-view", "mobile");
         } else {
-            html.setAttribute("data-sidenav-view", config.sidenav.view);
+            var toggled = null;
+            try { toggled = localStorage.getItem("__SIDENAV_TOGGLED__"); } catch (e) {}
+            var views = ["default", "sm", "md", "hidden", "hover", "hover-active"];
+            html.setAttribute("data-sidenav-view", views.indexOf(toggled) !== -1 ? toggled : config.sidenav.view);
         }
     }
 })();

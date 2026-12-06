@@ -111,6 +111,19 @@ html[data-mode="dark"][data-topbar-color="light"] {
     --tw-topbar-item-hover-color:             rgb(188, 206, 228);
 }
 
+// On phones / small screens (the mobile menu view, 1140px and below) the topbar is
+// always dark, in light mode too, to match the dark side menu and the light logo.
+@media (max-width: 1140px) {
+    html[data-topbar-color="light"] {
+        --tw-topbar-bg:                       rgb(30, 41, 59);
+        --tw-topbar-item-color:               rgb(131, 145, 162);
+        --tw-topbar-item-active-bg:           rgb(70, 79, 91);
+        --tw-topbar-item-active-color:        rgb(188, 206, 228);
+        --tw-topbar-item-hover-bg:            rgb(70, 79, 91);
+        --tw-topbar-item-hover-color:         rgb(188, 206, 228);
+    }
+}
+
 // Brand Topbar
 html[data-topbar-color="brand"] {
     --tw-topbar-bg:                           theme(backgroundColor.primary);

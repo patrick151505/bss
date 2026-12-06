@@ -163,7 +163,7 @@
             </li>
             @endcan
 
-            @if(auth()->user()?->canAny(['health.view', 'events.view', 'documents.view', 'inventory_schedule.view', 'inventory_releases.view', 'inventory_rentals.view', 'inventory_items.view', 'inventory_categories.view']))
+            @if(auth()->user()?->canAny(['health.view', 'education.view', 'ayuda.view', 'bdrrm.view', 'events.view', 'documents.view', 'inventory_schedule.view', 'inventory_releases.view', 'inventory_rentals.view', 'inventory_items.view', 'inventory_categories.view']))
             <li class="menu-title">Services</li>
             @endif
 
@@ -173,6 +173,63 @@
                     <span class="menu-icon"><i class="mgc_heartbeat_line"></i></span>
                     <span class="menu-text">Health</span>
                 </a>
+            </li>
+            @endcan
+
+            @can('ayuda.view')
+            <li class="menu-item {{ request()->routeIs('ayuda.*') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
+                    <span class="menu-icon"><i class="mgc_gift_line"></i></span>
+                    <span class="menu-text">Ayuda</span>
+                    <span class="menu-arrow"></span>
+                </a>
+                <ul class="sub-menu {{ request()->routeIs('ayuda.*') ? '' : 'hidden' }}">
+                    <li class="menu-item {{ request()->routeIs('ayuda.dashboard') ? 'active' : '' }}">
+                        <a href="{{ route('ayuda.dashboard') }}" class="menu-link"><span class="menu-text">Dashboard</span></a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('ayuda.*') && ! request()->routeIs('ayuda.dashboard') ? 'active' : '' }}">
+                        <a href="{{ route('ayuda.index') }}" class="menu-link"><span class="menu-text">Distributions</span></a>
+                    </li>
+                </ul>
+            </li>
+            @endcan
+
+            @can('bdrrm.view')
+            <li class="menu-item {{ request()->routeIs('bdrrm.*') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
+                    <span class="menu-icon"><i class="mgc_umbrella_line"></i></span>
+                    <span class="menu-text">BDRRM</span>
+                    <span class="menu-arrow"></span>
+                </a>
+                <ul class="sub-menu {{ request()->routeIs('bdrrm.*') ? '' : 'hidden' }}">
+                    <li class="menu-item {{ request()->routeIs('bdrrm.*') && ! request()->routeIs('bdrrm.centers.*') ? 'active' : '' }}">
+                        <a href="{{ route('bdrrm.index') }}" class="menu-link"><span class="menu-text">Incidents</span></a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('bdrrm.centers.*') ? 'active' : '' }}">
+                        <a href="{{ route('bdrrm.centers.index') }}" class="menu-link"><span class="menu-text">Evacuation centers</span></a>
+                    </li>
+                </ul>
+            </li>
+            @endcan
+
+            @can('education.view')
+            <li class="menu-item {{ request()->routeIs('education.*') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
+                    <span class="menu-icon"><i class="mgc_school_line"></i></span>
+                    <span class="menu-text">Education Assistance</span>
+                    <span class="menu-arrow"></span>
+                </a>
+                <ul class="sub-menu {{ request()->routeIs('education.*') ? '' : 'hidden' }}">
+                    <li class="menu-item {{ request()->routeIs('education.dashboard') ? 'active' : '' }}">
+                        <a href="{{ route('education.dashboard') }}" class="menu-link"><span class="menu-text">Dashboard</span></a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('education.programs.*') ? 'active' : '' }}">
+                        <a href="{{ route('education.programs.index') }}" class="menu-link"><span class="menu-text">Programs</span></a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('education.applications.*') ? 'active' : '' }}">
+                        <a href="{{ route('education.applications.index') }}" class="menu-link"><span class="menu-text">Beneficiaries</span></a>
+                    </li>
+                </ul>
             </li>
             @endcan
 

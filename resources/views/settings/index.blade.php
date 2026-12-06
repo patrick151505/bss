@@ -325,14 +325,14 @@
                     @if($setting->logo)
                         <img id="logo-preview"
                             src="{{ asset('storage/' . str_replace('public/', '', $setting->logo)) }}"
-                            class="w-28 h-28 rounded-full object-cover border-4 border-white dark:border-gray-700 shadow"
+                            class="w-28 h-28 object-contain"
                             alt="Barangay Logo">
                     @else
                         <div id="logo-placeholder"
                             class="w-28 h-28 rounded-full bg-primary/20 flex items-center justify-center text-primary shadow">
                             <i class="mgc_building_2_line text-4xl"></i>
                         </div>
-                        <img id="logo-preview" src="" class="w-28 h-28 rounded-full object-cover border-4 border-white dark:border-gray-700 shadow hidden" alt="Logo Preview">
+                        <img id="logo-preview" src="" class="w-28 h-28 object-contain hidden" alt="Logo Preview">
                     @endif
 
                     <label for="logo-input"
@@ -341,7 +341,7 @@
                     </label>
                     <input type="file" id="logo-input" name="logo"
                         class="hidden" accept="image/jpeg,image/png,image/jpg">
-                    <p class="text-xs text-gray-400 text-center">JPG or PNG. Max 2MB.<br>Recommended: square image (512×512).</p>
+                    <p class="text-xs text-gray-400 text-center">JPG or PNG. Max 2MB.<br>After choosing, move and zoom it; it is saved as a see-through PNG.</p>
 
                 </div>
             </div>
@@ -356,14 +356,14 @@
                     @if($setting->municipal_logo)
                         <img id="municipal-logo-preview"
                             src="{{ asset('storage/' . str_replace('public/', '', $setting->municipal_logo)) }}"
-                            class="w-28 h-28 rounded-full object-cover border-4 border-white dark:border-gray-700 shadow"
+                            class="w-28 h-28 object-contain"
                             alt="Municipal Logo">
                     @else
                         <div id="municipal-logo-placeholder"
                             class="w-28 h-28 rounded-full bg-secondary/20 flex items-center justify-center text-secondary shadow">
                             <i class="mgc_building_3_line text-4xl"></i>
                         </div>
-                        <img id="municipal-logo-preview" src="" class="w-28 h-28 rounded-full object-cover border-4 border-white dark:border-gray-700 shadow hidden" alt="Municipal Logo Preview">
+                        <img id="municipal-logo-preview" src="" class="w-28 h-28 object-contain hidden" alt="Municipal Logo Preview">
                     @endif
 
                     <label for="municipal-logo-input"
@@ -372,7 +372,7 @@
                     </label>
                     <input type="file" id="municipal-logo-input" name="municipal_logo"
                         class="hidden" accept="image/jpeg,image/png,image/jpg">
-                    <p class="text-xs text-gray-400 text-center">JPG or PNG. Max 2MB.<br>Used on printed documents and certificates.</p>
+                    <p class="text-xs text-gray-400 text-center">JPG or PNG. Max 2MB.<br>After choosing, move and zoom it; it is saved as a see-through PNG.<br>Used on printed documents and certificates.</p>
 
                 </div>
             </div>
@@ -386,7 +386,7 @@
                     <div class="flex items-center gap-3 mb-3">
                         @if($setting->logo)
                             <img src="{{ asset('storage/' . str_replace('public/', '', $setting->logo)) }}"
-                                class="w-12 h-12 rounded-full object-cover border border-gray-200 dark:border-gray-600"
+                                class="w-12 h-12 object-contain"
                                 alt="Logo" id="preview-logo-small">
                         @else
                             <div class="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary" id="preview-logo-small-placeholder">
@@ -432,6 +432,8 @@
 
 </div>
 
+@include('partials.photo-cropper')
+
 @endsection
 
 @section('script')
@@ -456,8 +458,18 @@ window.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    wireLogoPreview('logo-input',          'logo-preview',          'logo-placeholder');
-    wireLogoPreview('municipal-logo-input', 'municipal-logo-preview', 'municipal-logo-placeholder');
+    // Logos open the positioner first (move / zoom / straighten), then show the result.
+    function wireLogoCropper(inputId, previewId, placeholderId) {
+        PhotoCrop.attachToInput(document.getElementById(inputId), function (dataUrl) {
+            const preview     = document.getElementById(previewId);
+            const placeholder = document.getElementById(placeholderId);
+            preview.src = dataUrl;
+            preview.classList.remove('hidden');
+            if (placeholder) placeholder.classList.add('hidden');
+        }, { logo: true });
+    }
+    wireLogoCropper('logo-input',          'logo-preview',          'logo-placeholder');
+    wireLogoCropper('municipal-logo-input', 'municipal-logo-preview', 'municipal-logo-placeholder');
     wireLogoPreview('signature-input',      'signature-preview',      'signature-placeholder');
 
     // Live preview updates

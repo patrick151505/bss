@@ -5,6 +5,10 @@
     Resolves with a square JPEG (800 × 800) of exactly what is inside the frame
     (with the chosen straighten / brightness applied), or null when the user
     cancels. Include once per page: @include('partials.photo-cropper')
+
+    Logo mode — PhotoCrop.open(file, { logo: true }) or attachToInput(input, onDone, { logo: true }):
+    a transparent PNG (800 × 800), a round guide instead of the face oval, and
+    zooming out below "cover" so a whole logo fits with see-through margins.
 --}}
 @once
 <style>
@@ -20,7 +24,7 @@
         <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-700 shrink-0">
             <div>
                 <h3 id="pc-title" class="font-semibold text-gray-800 dark:text-gray-100">Position the photo</h3>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Drag the photo to move it. Zoom until the face fills the oval.</p>
+                <p id="pc-hint" class="text-xs text-gray-500 dark:text-gray-400">Drag the photo to move it. Zoom until the face fills the oval.</p>
             </div>
             <button type="button" data-pc-cancel class="p-1.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" aria-label="Close">
                 <i class="mgc_close_line text-xl"></i>
@@ -34,9 +38,10 @@
                 <div class="sm:flex-1 min-w-0">
                     <div id="pc-stage" style="aspect-ratio:1/1" class="relative w-full overflow-hidden rounded-lg bg-gray-900 select-none touch-none cursor-grab">
                         <img id="pc-img" alt="" draggable="false" class="absolute max-w-none pointer-events-none" style="transform-origin:center center">
-                        {{-- Face guide --}}
+                        {{-- Face guide (photos) / round guide (logos) --}}
                         <div class="pointer-events-none absolute inset-0">
-                            <div class="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[56%] h-[70%] rounded-[50%] border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.25)]"></div>
+                            <div id="pc-guide-face" class="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[56%] h-[70%] rounded-[50%] border-2 border-dashed border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.25)]"></div>
+                            <div id="pc-guide-logo" class="hidden absolute inset-[2%] rounded-full border-2 border-dashed border-primary/80"></div>
                             <div class="absolute left-1/2 top-0 bottom-0 w-px bg-white/25"></div>
                             <div class="absolute top-1/2 left-0 right-0 h-px bg-white/25"></div>
                         </div>
@@ -48,7 +53,7 @@
 
                     {{-- How it will look on the ID --}}
                     <div>
-                        <p class="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Preview on ID</p>
+                        <p id="pc-preview-label" class="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Preview on ID</p>
                         <div class="flex items-center gap-3 p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
                             <canvas id="pc-preview" class="w-16 h-16 rounded border border-gray-300 dark:border-gray-600 bg-white shrink-0"></canvas>
                             <div class="flex-1 space-y-1.5" aria-hidden="true">
@@ -98,7 +103,7 @@
 
         <div class="flex justify-end gap-2 px-4 py-3 border-t border-gray-100 dark:border-gray-700 shrink-0">
             <button type="button" data-pc-cancel class="btn bg-dark/25 text-slate-900 dark:text-slate-200 hover:bg-dark hover:text-white">Cancel</button>
-            <button type="button" id="pc-ok" class="btn bg-primary text-white"><i class="mgc_check_line"></i> Use photo</button>
+            <button type="button" id="pc-ok" class="btn bg-primary text-white"><i class="mgc_check_line"></i> <span id="pc-ok-text">Use photo</span></button>
         </div>
     </div>
 </div>
@@ -118,6 +123,8 @@ window.PhotoCrop = (function () {
     let tilt = 0, bright = 1;               // straighten (deg, ±15) and brightness (1 = as is)
     let zoom = 1, cx = 0, cy = 0;           // zoom (1 = just covers), image centre offset (stage px)
     let resolver = null, objectUrl = null, previewQueued = false;
+    let logo = false, minZoom = 1;          // logo mode: transparent PNG, may zoom out to fit the whole image
+    const CHECKER = 'repeating-conic-gradient(#e5e7eb 0% 25%, #ffffff 0% 50%) 50% / 20px 20px';
 
     const S = () => stage.clientWidth;
     const turned = () => rot % 180 !== 0;
@@ -132,8 +139,9 @@ window.PhotoCrop = (function () {
     // along the tilted photo's own axes.
     function clamp() {
         const k = scale(), need = S() * coverFactor();
-        const mx = Math.max(0, (effW() * k - need) / 2);
-        const my = Math.max(0, (effH() * k - need) / 2);
+        // Photos must cover the frame; a logo smaller than the frame may move inside it.
+        const mx = logo ? Math.abs(effW() * k - need) / 2 : Math.max(0, (effW() * k - need) / 2);
+        const my = logo ? Math.abs(effH() * k - need) / 2 : Math.max(0, (effH() * k - need) / 2);
         const c = Math.cos(rad()), s = Math.sin(rad());
         let u =  c * cx + s * cy;           // rotate offset into the photo's frame
         let v = -s * cx + c * cy;
@@ -162,7 +170,8 @@ window.PhotoCrop = (function () {
     function drawTo(canvas, size) {
         const ctx = canvas.getContext('2d');
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+        ctx.clearRect(0, 0, size, size);
+        if (!logo) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size); }
         ctx.imageSmoothingQuality = 'high';
         const f = size / S(), k = scale() * f;
         ctx.translate(size / 2 + cx * f, size / 2 + cy * f);
@@ -200,7 +209,7 @@ window.PhotoCrop = (function () {
 
     function setZoom(z, ax = 0, ay = 0) {   // zoom around a point (stage-centre coords)
         const old = zoom;
-        zoom = Math.min(4, Math.max(1, z));
+        zoom = Math.min(4, Math.max(minZoom, z));
         const f = zoom / old;
         cx = ax + (cx - ax) * f;
         cy = ay + (cy - ay) * f;
@@ -275,8 +284,8 @@ window.PhotoCrop = (function () {
     brightEl.addEventListener('dblclick', () => setBright(100));
     document.getElementById('pc-rotate').addEventListener('click', () => { rot = (rot + 90) % 360; render(); });
     document.getElementById('pc-center').addEventListener('click', () => { cx = 0; cy = 0; render(); });
-    document.getElementById('pc-fit').addEventListener('click', () => { zoom = 1; cx = 0; cy = 0; render(); });
-    document.getElementById('pc-reset').addEventListener('click', () => { rot = 0; zoom = 1; cx = 0; cy = 0; setTilt(0); setBright(100); });
+    document.getElementById('pc-fit').addEventListener('click', () => { zoom = logo ? minZoom : 1; cx = 0; cy = 0; render(); });
+    document.getElementById('pc-reset').addEventListener('click', () => { rot = 0; zoom = logo ? minZoom : 1; cx = 0; cy = 0; setTilt(0); setBright(100); });
     window.addEventListener('resize', () => { if (src) render(); });
 
     // Keyboard: arrows move, +/- zoom, Enter saves, Esc cancels.
@@ -305,7 +314,8 @@ window.PhotoCrop = (function () {
         c.width = c.height = OUT;
         drawTo(c, OUT);
         applyBrightness(c);
-        c.toBlob(b => finish(b), 'image/jpeg', 0.9);
+        if (logo) c.toBlob(b => finish(b), 'image/png');
+        else c.toBlob(b => finish(b), 'image/jpeg', 0.9);
     }
 
     function finish(blob) {
@@ -317,9 +327,28 @@ window.PhotoCrop = (function () {
         r && r(blob);
     }
 
+    // Switch the dialog between citizen photo and logo wording / guides.
+    function setMode(isLogo) {
+        logo = !!isLogo;
+        document.getElementById('pc-title').textContent = logo ? 'Position the logo' : 'Position the photo';
+        document.getElementById('pc-hint').textContent = logo
+            ? 'Drag to move, zoom to fit. The round guide shows the edge of a round seal. See-through areas stay see-through.'
+            : 'Drag the photo to move it. Zoom until the face fills the oval.';
+        document.getElementById('pc-preview-label').textContent = logo ? 'Preview' : 'Preview on ID';
+        document.getElementById('pc-ok-text').textContent = logo ? 'Use logo' : 'Use photo';
+        document.getElementById('pc-guide-face').classList.toggle('hidden', logo);
+        document.getElementById('pc-guide-logo').classList.toggle('hidden', !logo);
+        stage.style.background = logo ? CHECKER : '';
+        preview.style.background = logo ? CHECKER : '';
+    }
+
     function show(source, nw, nh) {
-        src = source; w = nw; h = nh; rot = 0; zoom = 1; cx = 0; cy = 0;
-        img.src = source.tagName === 'CANVAS' ? source.toDataURL('image/jpeg', 0.92) : source.src;
+        src = source; w = nw; h = nh; rot = 0; cx = 0; cy = 0;
+        // Logos start fitted whole inside the frame; photos start covering it.
+        minZoom = logo ? Math.min(w, h) / Math.max(w, h) : 1;
+        zoom = minZoom;
+        zoomEl.min = minZoom;
+        img.src = source.tagName === 'CANVAS' ? source.toDataURL(logo ? 'image/png' : 'image/jpeg', 0.92) : source.src;
         modal.classList.remove('hidden'); modal.classList.add('flex');
         document.body.style.overflow = 'hidden';
         setTilt(0); setBright(100);
@@ -333,6 +362,7 @@ window.PhotoCrop = (function () {
      */
     function open(source, opts = {}) {
         if (resolver) finish(null);
+        setMode(opts.logo);
         return new Promise((resolve, reject) => {
             resolver = resolve;
             if (source instanceof Blob) {
@@ -361,16 +391,18 @@ window.PhotoCrop = (function () {
      * Wire a form's <input type="file">: picking a picture opens the positioner,
      * and the input is given the positioned photo instead. onDone(dataUrl) updates a preview.
      */
-    function attachToInput(input, onDone) {
+    function attachToInput(input, onDone, opts = {}) {
         if (!input) return;
         input.addEventListener('change', function (e) {
             if (input._pcSetting) return;          // our own replacement below
             const file = input.files && input.files[0];
             if (!file) return;
             e.stopImmediatePropagation();          // the page's own preview waits for the result
-            open(file).then(blob => {
+            open(file, opts).then(blob => {
                 if (!blob) { input.value = ''; return; }
-                const out = new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+                const out = opts.logo
+                    ? new File([blob], 'logo.png', { type: 'image/png' })
+                    : new File([blob], 'photo.jpg', { type: 'image/jpeg' });
                 const dt = new DataTransfer();
                 dt.items.add(out);
                 input._pcSetting = true;

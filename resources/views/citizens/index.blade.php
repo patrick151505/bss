@@ -137,7 +137,7 @@
                 'danger'  => 'bg-danger/10 text-danger',   'dark' => 'bg-dark/10 text-slate-700 dark:text-slate-200',
             ];
         @endphp
-        <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3 mb-4" id="stat-cards">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-4" id="stat-cards">
             @foreach($statCards as $c)
             <button type="button" data-quick="{{ $c['key'] }}"
                     class="stat-card card p-3 sm:p-4 text-start flex items-center gap-3 border-2 border-transparent hover:border-primary/40 transition"
@@ -146,7 +146,7 @@
                     <i class="{{ $c['icon'] }} text-xl"></i>
                 </span>
                 <span class="min-w-0">
-                    <span class="block text-[11px] leading-tight text-gray-500 dark:text-gray-400 uppercase tracking-wide">{{ $c['label'] }}</span>
+                    <span class="block text-xs leading-tight text-gray-500 dark:text-gray-400 uppercase tracking-wide truncate">{{ $c['label'] }}</span>
                     <span class="block text-xl font-bold text-gray-800 dark:text-gray-100" data-stat="{{ $c['key'] }}">{{ number_format($c['n']) }}</span>
                 </span>
             </button>
@@ -881,6 +881,8 @@ const ACT_CATS = {
     blotter:   { label: 'Blotter',   icon: 'mgc_alert_line' },
     events:    { label: 'Events',    icon: 'mgc_calendar_line' },
     health:    { label: 'Health',    icon: 'mgc_heartbeat_line' },
+    education: { label: 'Education', icon: 'mgc_school_line' },
+    ayuda:     { label: 'Ayuda',     icon: 'mgc_gift_line' },
     inventory: { label: 'Inventory', icon: 'mgc_box_3_line' },
     records:   { label: 'Record',    icon: 'mgc_history_line' },
 };

@@ -13,7 +13,7 @@ The system comes with three roles. An administrator can also create new roles an
 | Role | What they can do |
 |---|---|
 | **Super Admin** | Everything, including users, roles and settings. |
-| **Staff** | Can view every module. Can add and edit citizens, households, documents, blotter cases, ordinances and resolutions, health check-ups (without giving medicines from stock), events and tags, and export citizen lists. Cannot delete anything, archive/restore or put citizens on hold, void documents, change inventory, change settings, or manage users and roles. |
+| **Staff** | Can view every module. Can add and edit citizens, households, documents, blotter cases, ordinances and resolutions, health check-ups (without giving medicines from stock), Education Assistance programs and students (without approving or releasing), ayuda (including releasing on distribution day), BDRRM evacuee check-in, events and tags, and export citizen lists. Cannot delete anything, archive/restore or put citizens on hold, void documents, change inventory, change settings, or manage users and roles. |
 | **Viewer** | Can view every module except health records, but cannot add, change or delete anything. |
 | **Custom roles** | Built by the administrator on the Roles page by ticking permissions per module (view / add / edit / delete, plus special ones like export, archive, hold and void). |
 
@@ -234,6 +234,64 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - Every change is recorded in the Activity Logs.
 
 **Roles:** health records are private, so the **Viewer role cannot see them**. View, add and edit: Staff and Super Admin. **Dispense** (give medicines from stock): Super Admin. Delete: Super Admin. Deleting a check-up does not put the medicines back in stock.
+
+**Status: Complete**
+
+---
+
+### 10b. Ayuda (Aid Distribution)
+**Features**
+- **Ayuda** is created with a 4-step wizard (What's given → Who receives → Who qualifies → Review): name, distribution date, notes, and what each recipient gets: **cash** (amount), **goods from Inventory**, or both. Given **per citizen, per family or per household**.
+- **Goods** must be registered in Inventory → Items first; each line is an item plus the quantity per recipient. Stock is deducted on each claim (logged in the item's history as a release) and returned when a claim is undone. A claim is refused when an item doesn't have enough stock ("Out of stock" on the release screen). The review step and the ayuda page compare stock needed vs in stock. What is given can't be changed once anyone has claimed.
+- **Who can claim** (per family / household): **only the head**, or **any member for the head**. Each family / household can claim once either way; who actually received it is recorded.
+- **Rules (who qualifies)**: **Senior citizen (60+), PWD, Solo parent, Registered voter** and any **tags**, matching **any** or **all** of the ticked ones; then limited to chosen **zones**, an **age range** and/or **sex**. Nothing ticked = all residents. Only active residents count. Per family / household: qualifies when any member qualifies; the zone is the household's zone; people not in a family / household can't be listed. A **live count per zone** shows while setting the rules.
+- **Recipient list**: made from the rules when the ayuda is saved, showing why each qualifies (e.g. "Maria Cruz (Senior)"). **Update list** adds new qualifiers and removes unclaimed people who no longer qualify; claimed and hand-added entries stay. **Add by hand** (their whole family / household for a group ayuda) and remove unclaimed entries. Clear the unclaimed list while in Draft.
+- **Status**: Draft → **Distributing** → Closed (can reopen). Claims only while Distributing. The unit (citizen / family / household) can't change once a list exists.
+- **Release screen**: scan the Barangay ID or type a name. Each person shows **Can claim**, **Already claimed** (when and by whom), **Not on the list**, or **Head only**, with a beep on scan. Release with one click or Enter. Two staff can't release the same entry twice. Undo a claim to fix a mistake.
+- **Report**: on the list, claimed, not yet, cash released; **per-zone** table (click to filter); recipient list with zone, claimed / not yet and name filters.
+- **Print**: list grouped by zone with a signature column (all or one zone; everyone, claimed or not yet claimed).
+- **Claim stubs**: every list entry has a unique code (e.g. AY-7K3M9QXT). "Print claim stubs" prints QR stubs, 8 per page, for those not yet claimed (all or one zone), or reprints one person's stub from the list. Scanning or typing the stub code on the release screen releases that entry, whoever brings it (the head-only rule doesn't apply to stubs). Used stubs, stubs from another ayuda and unknown codes are refused. Claims made with a stub are marked on the list and in the CSV. Printing stubs needs ayuda.edit and is in the Activity Logs.
+- **Dashboard** (Ayuda → Dashboard), filtered by year, one ayuda and zone: stat cards (ayuda, on the lists, claimed %, not yet, cash released), per ayuda and per zone tables with a claimed vs not yet chart, goods from Inventory (given, still needed, in stock), claims per month (per day for one ayuda), why people qualified, and the top 10 receivers.
+- **Reports**: printable summary report (same filters, with Prepared by / Noted by) and a CSV of every recipient (all, claimed only or not yet claimed).
+- Citizen profile: **Ayuda** tab (given to the person or their family / household), also in All Transactions. Changes are in the Activity Logs (module "Ayuda"). Zone-limited accounts only see recipients in their zones.
+
+**Roles:** View: everyone. Add, edit and **Release** (scan and mark claimed): Staff and Super Admin. Delete: Super Admin (only an ayuda without claims).
+
+**Status: Complete**
+
+---
+
+### 10c. BDRRM (Disasters & Evacuation)
+**Features**
+- **Evacuation centers** (BDRRM → Evacuation centers): name, zone, address / landmark, capacity (persons), contact person and number. A center used in an incident is hidden instead of deleted.
+- **Incidents** (BDRRM → Incidents): name, type (Typhoon, Flood, Fire, Earthquake, Landslide, Other), alert level, start / end, notes, **affected zones** (none = all) and the **centers that are open**. Status **Active** → **Closed** (can reopen). Closing checks out everyone still inside as "Back home". A center with people inside stays open when the incident is edited.
+- **Check-in screen**: choose the center (remembered on that device), scan a Barangay ID or type a name. The **whole household** shows, grouped by family, with each member's photo, age, sex, priority flags (Senior, PWD, Solo parent, Infant / Under 5) and where they are now. The scanned person is ticked as here; **Everyone is here** ticks all. For the others pick: Safe with relatives / elsewhere, Stayed home, Back home, Injured / in hospital, Missing, Deceased, or leave not recorded. Pregnant / lactating can be ticked for women 10 to 55. Checking in someone who is inside another center transfers them. Save (or Enter); the card then shows "x of y in a center · x of y accounted for". A household / family / person is accounted for when every member has a status other than Missing.
+- **Center stat bar** on the check-in screen: households, families, persons, seniors, PWD, children 0 to 17, under 5, pregnant, breastfeeding and solo parents inside that center now, plus male / female, infants and non-residents. Updates after each save.
+- **Non-residents**: name, age, sex, where they came from and the family / group they came with (same group name = one family in the counts).
+- **Incident dashboard**: inside now, served so far and safe elsewhere (each in persons, households and families), missing (plus injured, deceased), households accounted for; per center inside (persons, households, families), seniors, PWD and children 0 to 17 (persons and households), capacity (bar turns amber at 80%, red when full), served, links to check-in and the list; **inside by group** with persons and households (households with at least one such member): infants under 1, children 1 to 4, children 5 to 17 (and children total), adults 18 to 59, seniors 60+, PWD, solo parents, pregnant, lactating, plus male / female and non-residents; households per zone (all accounted, partly, not yet, households in a center, persons inside) and a list of **households with members not yet accounted for** (names shown, "Update" opens that household on the check-in screen); missing, injured and deceased list.
+- **Evacuee list**: filter by status (inside, not inside, each status, everyone), center, zone, resident / non-resident and name. Tick people to **check out (back home)**, **transfer** to another center, mark another status, or remove a record made by mistake. **Print masterlist** (same filters) grouped by family, with totals (households, families, persons, male, female) and a persons / households per group summary and Prepared by / Noted by.
+- Every save, move and print is in the Activity Logs (module "bdrrm"). Zone-limited accounts only find citizens in their zones and only see evacuees from their zones (non-residents count under the center's zone).
+- Not yet: creating a relief ayuda from an incident's evacuees, center supplies from Inventory, a DROMIC-format report and a pre-emptive evacuation list (planned phases 2 and 3).
+
+**Roles:** View: everyone. **Check-in** (check in / out, transfer, non-residents): Staff and Super Admin. **Manage** (incidents, centers, close / reopen, delete a closed incident): Super Admin.
+
+**Status: Phase 1 complete**
+
+---
+
+### 10a. Education Assistance
+**Features**
+- **Programs** (scholarships / educational assistance): name, school year and term, **amount per release**, **number of slots** (or no limit), the **levels covered** (Elementary, Junior High, Senior High, College, Vocational / TESDA), a description, and a status: **Open** (accepting students), **Closed** (no new students) or **Finished**. A program with students can't be deleted; set it to Finished instead.
+- **Requirements checklist** per program (Certificate of Enrollment, grades, Certificate of Indigency, ID…), each marked required or optional, in any order. A new program starts with a suggested list.
+- **Beneficiaries**: pick the student from the citizen records (name, contact no. or scan the Barangay ID); their zone comes from their citizen record. Enter level, grade/year, school name, school address and **where the school is: within the province (named from Settings), Metro Manila, or another area**, course/strand, general average, parent/guardian and remarks. Schools typed before are suggested and fill in their address and location. One record per student per program; only the program's levels are allowed.
+- **Checklist on the record**: tick items as they are submitted (saved at once, with the date). Lists show "3 / 5 · incomplete" or "complete".
+- **Statuses**: For review → **Approved / Waitlisted / Not approved** → **Released**; **Cancelled** at any time. Approving needs every required item and a free slot (approved and released students take a slot). Not approved and Cancelled need a reason. Who decided and when is shown.
+- **Releases**: record the amount (defaults to the program amount), date, who received it (the student unless typed) and voucher no. On the program page, tick approved students and **mark them released at once**. Removing the only release puts the student back to Approved.
+- **Print**: acknowledgment sheet for a program (approved and released students, amount, signature column, all or one zone) and a masterlist of beneficiaries using the list's filters.
+- **Dashboard**: beneficiaries, for review, approved, released and amount released; a **per-zone table** (students, each status, school location, amount — click to open the list); charts per zone, by school location, by level, by status and releases per month; top schools. Filter by program, school year and zone.
+- Citizen profile: **Education** tab, also in All Transactions and the Activity tab. Every change is recorded in the Activity Logs. Zone-limited accounts only see students living in their zones.
+
+**Roles:** View: Super Admin, Staff and Viewer. Add and edit (programs and beneficiaries): Staff and Super Admin. **Approve** (approve, waitlist, decline, cancel) and **Release** (record releases): Super Admin. Delete: Super Admin.
 
 **Status: Complete**
 

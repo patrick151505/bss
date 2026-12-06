@@ -503,8 +503,8 @@ html[data-sidenav-view="md"] {
 }
 
 // Mobile View Sidenav (Mobile Sidebar || Open Sidenav with Backdrop)
-// On phones the menu behaves like a right-hand drawer rather than a narrow
-// left rail: 90% of the viewport, full height, sliding in from the end edge.
+// On phones the menu behaves like a left-hand drawer rather than a narrow
+// rail: 90% of the viewport, full height, sliding in from the start edge.
 // It is driven by `transform`, not margin, so the animation is composited and
 // the panel never widens the document (which would scroll the page sideways).
 html[data-sidenav-view="mobile"] {
@@ -516,15 +516,15 @@ html[data-sidenav-view="mobile"] {
 
         position: fixed;
         inset-block: 0;            // top:0; bottom:0 — full height
-        inset-inline-end: 0;       // anchored to the right (start in RTL)
-        inset-inline-start: auto;
+        inset-inline-start: 0;     // anchored to the left (right in RTL)
+        inset-inline-end: auto;
         margin-inline-start: 0;    // the old off-screen margin no longer applies
 
         height: 100%;
         max-height: 100%;
 
-        // Hidden off the end edge; RTL flips the direction automatically.
-        transform: translateX(100%);
+        // Hidden off the left edge; RTL hides it off the right (below).
+        transform: translateX(-100%);
         @apply opacity-0 shadow-2xl;
         transition: transform .3s ease, opacity .2s ease;
         overflow-y: auto;
@@ -551,9 +551,9 @@ html[data-sidenav-view="mobile"] {
     }
 }
 
-// In RTL the drawer sits on the left, so it hides in the opposite direction.
+// In RTL the drawer sits on the right, so it hides in the opposite direction.
 html[dir="rtl"][data-sidenav-view="mobile"] {
-    .app-menu { transform: translateX(-100%); }
+    .app-menu { transform: translateX(100%); }
     &.sidenav-enable .app-menu { transform: translateX(0); }
 }
 

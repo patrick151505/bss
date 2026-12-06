@@ -328,6 +328,108 @@ Route::middleware('auth')->group(function () {
         Route::resource('health', \App\Http\Controllers\HealthCheckupController::class)->parameters(['health' => 'checkup'])->only(['destroy'])->middleware('can:health.delete');
     });
 
+    // Education Assistance (scholarships / educational assistance for students)
+    Route::prefix('education')->name('education.')->middleware('can:education.view')->group(function () {
+        $edu  = \App\Http\Controllers\EducationController::class;
+        $prog = \App\Http\Controllers\EduProgramController::class;
+        $ben  = \App\Http\Controllers\EduApplicationController::class;
+
+        Route::get('/', [$edu, 'dashboard'])->name('dashboard');
+        Route::get('citizens', [$edu, 'citizens'])->middleware('can:education.create')->name('citizens');
+
+        // Programs — "create" before "{program}" so the wildcard doesn't swallow it.
+        Route::get('programs/create', [$prog, 'create'])->middleware('can:education.create')->name('programs.create');
+        Route::post('programs', [$prog, 'store'])->middleware('can:education.create')->name('programs.store');
+        Route::get('programs', [$prog, 'index'])->name('programs.index');
+        Route::get('programs/{program}', [$prog, 'show'])->name('programs.show');
+        Route::get('programs/{program}/print', [$prog, 'print'])->name('programs.print');
+        Route::get('programs/{program}/edit', [$prog, 'edit'])->middleware('can:education.edit')->name('programs.edit');
+        Route::put('programs/{program}', [$prog, 'update'])->middleware('can:education.edit')->name('programs.update');
+        Route::delete('programs/{program}', [$prog, 'destroy'])->middleware('can:education.delete')->name('programs.destroy');
+        Route::post('programs/{program}/release', [$prog, 'release'])->middleware('can:education.release')->name('programs.release');
+
+        // Beneficiaries (students in a program)
+        Route::get('beneficiaries/create', [$ben, 'create'])->middleware('can:education.create')->name('applications.create');
+        Route::post('beneficiaries', [$ben, 'store'])->middleware('can:education.create')->name('applications.store');
+        Route::get('beneficiaries', [$ben, 'index'])->name('applications.index');
+        Route::get('beneficiaries/print', [$ben, 'print'])->name('applications.print');
+        Route::get('beneficiaries/{application}', [$ben, 'show'])->name('applications.show');
+        Route::get('beneficiaries/{application}/edit', [$ben, 'edit'])->middleware('can:education.edit')->name('applications.edit');
+        Route::put('beneficiaries/{application}', [$ben, 'update'])->middleware('can:education.edit')->name('applications.update');
+        Route::delete('beneficiaries/{application}', [$ben, 'destroy'])->middleware('can:education.delete')->name('applications.destroy');
+        Route::post('beneficiaries/{application}/checklist', [$ben, 'checklist'])->middleware('can:education.edit')->name('applications.checklist');
+        Route::post('beneficiaries/{application}/status', [$ben, 'status'])->middleware('can:education.approve')->name('applications.status');
+        Route::post('beneficiaries/{application}/releases', [$ben, 'storeRelease'])->middleware('can:education.release')->name('applications.releases.store');
+        Route::delete('beneficiaries/{application}/releases/{release}', [$ben, 'destroyRelease'])->middleware('can:education.release')->name('applications.releases.destroy');
+    });
+
+    // Ayuda (aid distribution)
+    Route::prefix('ayuda')->name('ayuda.')->middleware('can:ayuda.view')->group(function () {
+        $ay = \App\Http\Controllers\AyudaController::class;
+        // "create" / "preview" before "{ayuda}" so the wildcard doesn't swallow them.
+        Route::get('create', [$ay, 'create'])->middleware('can:ayuda.create')->name('create');
+        Route::post('/', [$ay, 'store'])->middleware('can:ayuda.create')->name('store');
+        Route::post('preview', [$ay, 'preview'])->middleware('can:ayuda.create')->name('preview');
+        $ayr = \App\Http\Controllers\AyudaReportController::class;
+        Route::get('dashboard', [$ayr, 'dashboard'])->name('dashboard');
+        Route::get('report/print', [$ayr, 'print'])->name('report.print');
+        Route::get('report/csv', [$ayr, 'csv'])->name('report.csv');
+        Route::get('/', [$ay, 'index'])->name('index');
+        Route::get('{ayuda}', [$ay, 'show'])->name('show');
+        Route::get('{ayuda}/print', [$ay, 'print'])->name('print');
+        Route::get('{ayuda}/edit', [$ay, 'edit'])->middleware('can:ayuda.edit')->name('edit');
+        Route::put('{ayuda}', [$ay, 'update'])->middleware('can:ayuda.edit')->name('update');
+        Route::delete('{ayuda}', [$ay, 'destroy'])->middleware('can:ayuda.delete')->name('destroy');
+        Route::middleware('can:ayuda.edit')->group(function () use ($ay) {
+            Route::post('{ayuda}/generate', [$ay, 'generate'])->name('generate');
+            Route::get('{ayuda}/stubs', [$ay, 'stubs'])->name('stubs');
+            Route::post('{ayuda}/clear', [$ay, 'clearList'])->name('clear');
+            Route::post('{ayuda}/status', [$ay, 'status'])->name('status');
+            Route::get('{ayuda}/citizens', [$ay, 'citizens'])->name('citizens');
+            Route::post('{ayuda}/recipients', [$ay, 'addRecipient'])->name('recipients.store');
+            Route::delete('{ayuda}/recipients/{recipient}', [$ay, 'removeRecipient'])->name('recipients.destroy');
+        });
+        Route::middleware('can:ayuda.release')->group(function () use ($ay) {
+            Route::get('{ayuda}/release', [$ay, 'claimScreen'])->name('claim');
+            Route::get('{ayuda}/lookup', [$ay, 'lookup'])->name('lookup');
+            Route::post('{ayuda}/recipients/{recipient}/claim', [$ay, 'claim'])->name('recipients.claim');
+            Route::post('{ayuda}/recipients/{recipient}/unclaim', [$ay, 'unclaim'])->name('recipients.unclaim');
+        });
+    });
+
+    // BDRRM: incidents, evacuation centers, check-in of evacuees
+    Route::prefix('bdrrm')->name('bdrrm.')->middleware('can:bdrrm.view')->group(function () {
+        $bd = \App\Http\Controllers\BdrrmController::class;
+        $ev = \App\Http\Controllers\BdrrmEvacueeController::class;
+        // Fixed paths before "{incident}" so the wildcard doesn't swallow them.
+        Route::get('centers', [$bd, 'centers'])->name('centers.index');
+        Route::middleware('can:bdrrm.manage')->group(function () use ($bd) {
+            Route::post('centers', [$bd, 'storeCenter'])->name('centers.store');
+            Route::put('centers/{center}', [$bd, 'updateCenter'])->name('centers.update');
+            Route::delete('centers/{center}', [$bd, 'destroyCenter'])->name('centers.destroy');
+            Route::get('create', [$bd, 'create'])->name('create');
+            Route::post('/', [$bd, 'store'])->name('store');
+        });
+        Route::get('/', [$bd, 'index'])->name('index');
+        Route::get('{incident}', [$bd, 'show'])->name('show');
+        Route::get('{incident}/evacuees', [$ev, 'index'])->name('evacuees');
+        Route::get('{incident}/evacuees/print', [$ev, 'print'])->name('evacuees.print');
+        Route::middleware('can:bdrrm.manage')->group(function () use ($bd) {
+            Route::get('{incident}/edit', [$bd, 'edit'])->name('edit');
+            Route::put('{incident}', [$bd, 'update'])->name('update');
+            Route::post('{incident}/status', [$bd, 'status'])->name('status');
+            Route::delete('{incident}', [$bd, 'destroy'])->name('destroy');
+        });
+        Route::middleware('can:bdrrm.checkin')->group(function () use ($ev) {
+            Route::get('{incident}/checkin', [$ev, 'checkin'])->name('checkin');
+            Route::get('{incident}/lookup', [$ev, 'lookup'])->name('lookup');
+            Route::get('{incident}/unit', [$ev, 'unit'])->name('unit');
+            Route::post('{incident}/checkin', [$ev, 'save'])->name('checkin.save');
+            Route::post('{incident}/non-resident', [$ev, 'nonResident'])->name('nonresident');
+            Route::post('{incident}/evacuees/move', [$ev, 'move'])->name('evacuees.move');
+        });
+    });
+
     // Ordinances & Resolutions (Sangguniang Barangay legislation)
     Route::middleware('can:legislation.view')->group(function () {
         // "create" before "{legislation}" so the wildcard doesn't swallow it.

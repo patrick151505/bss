@@ -431,6 +431,20 @@
             if ($healthCheckups !== null) {
                 $profileTabs[] = ['id' => 'tab-health', 'label' => 'Health', 'icon' => 'mgc_heartbeat_line', 'count' => $healthCheckups->count(), 'color' => 'success'];
             }
+            // Education Assistance: only for users who may see it.
+            $eduApps = auth()->user()->can('education.view')
+                ? \App\Models\EduApplication::with(['program', 'releases'])->where('citizen_id', $citizen->id)->latest()->get()
+                : null;
+            if ($eduApps !== null) {
+                $profileTabs[] = ['id' => 'tab-education', 'label' => 'Education', 'icon' => 'mgc_school_line', 'count' => $eduApps->count(), 'color' => 'info'];
+            }
+            // Ayuda given to this citizen, or to their family / household.
+            $ayudaRows = auth()->user()->can('ayuda.view')
+                ? \App\Models\AyudaRecipient::with(['ayuda.items', 'citizen', 'claimedBy'])->concerning($citizen)->latest()->get()
+                : null;
+            if ($ayudaRows !== null) {
+                $profileTabs[] = ['id' => 'tab-ayuda', 'label' => 'Ayuda', 'icon' => 'mgc_gift_line', 'count' => $ayudaRows->count(), 'color' => 'warning'];
+            }
             // Activity log: only for users who may see the Activity Logs.
             if ($activity !== null) {
                 $profileTabs[] = ['id' => 'tab-activity', 'label' => 'Activity', 'icon' => 'mgc_history_line', 'count' => $activity->count(), 'color' => 'primary'];
@@ -817,6 +831,108 @@
             </div>
             @endif
 
+            {{-- ── Tab: Ayuda ── --}}
+            @if($ayudaRows !== null)
+            <div id="tab-ayuda" class="profile-tab-panel hidden">
+                @if($ayudaRows->isEmpty())
+                    <div class="flex flex-col items-center gap-2 py-12 text-gray-400">
+                        <i class="mgc_gift_line text-4xl"></i>
+                        <p class="text-sm">No ayuda on record.</p>
+                    </div>
+                @else
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Ayuda</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Given</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">For</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Claimed</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                            @foreach($ayudaRows as $ar)
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                                <td class="px-4 py-3">
+                                    <a href="{{ route('ayuda.show', $ar->ayuda_id) }}" class="text-gray-800 dark:text-gray-100 hover:text-primary">{{ $ar->ayuda?->name }}</a>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ $ar->ayuda?->distribution_date?->format('M d, Y') }}</p>
+                                </td>
+                                <td class="px-4 py-3 text-gray-700 dark:text-gray-300">{{ $ar->ayuda?->givenLabel() }}</td>
+                                <td class="px-4 py-3 text-gray-700 dark:text-gray-300 text-xs">
+                                    {{ $ar->household_id ? 'Household ' . $ar->unitCode() : ($ar->family_id ? 'Family ' . $ar->unitCode() : 'Self') }}
+                                    @if(($ar->household_id || $ar->family_id) && $ar->citizen_id !== $citizen->id)<span class="block text-gray-500">Head: {{ $ar->receiverName() }}</span>@endif
+                                </td>
+                                <td class="px-4 py-3">
+                                    @if($ar->claimed_at)
+                                    @include('partials.dot-pill', ['label' => 'Claimed', 'tone' => 'green'])
+                                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ $ar->claimed_at->format('M d, Y') }}{{ $ar->claimedBy ? ' by ' . $ar->claimedBy->full_name : '' }}</p>
+                                    @else
+                                    @include('partials.dot-pill', ['label' => 'Not yet', 'tone' => 'yellow'])
+                                    @endif
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @endif
+            </div>
+            @endif
+
+            {{-- ── Tab: Education Assistance ── --}}
+            @if($eduApps !== null)
+            <div id="tab-education" class="profile-tab-panel hidden">
+                @can('education.create')
+                <div class="flex justify-end px-4 pt-4">
+                    <a href="{{ route('education.applications.create', ['citizen' => $citizen->id]) }}" class="btn btn-sm bg-info/25 text-info hover:bg-info hover:text-white">
+                        <i class="mgc_add_line me-1"></i>Add to a program
+                    </a>
+                </div>
+                @endcan
+                @if($eduApps->isEmpty())
+                    <div class="flex flex-col items-center gap-2 py-12 text-gray-400">
+                        <i class="mgc_school_line text-4xl"></i>
+                        <p class="text-sm">No educational assistance on record.</p>
+                    </div>
+                @else
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Program</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">School</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Status</th>
+                                <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Released</th>
+                                <th class="px-4 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                            @foreach($eduApps as $ea)
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                                <td class="px-4 py-3">
+                                    <p class="text-gray-800 dark:text-gray-100">{{ $ea->program?->name }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ $ea->program?->period() }}</p>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <p class="text-gray-700 dark:text-gray-300">{{ $ea->school_name }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ $ea->levelLabel(true) }}{{ $ea->year_level ? ' · ' . $ea->year_level : '' }} · {{ $ea->locationLabel() }}</p>
+                                </td>
+                                <td class="px-4 py-3">@include('partials.dot-pill', ['label' => $ea->statusLabel(), 'tone' => $ea->statusTone()])</td>
+                                <td class="px-4 py-3 text-right text-gray-800 dark:text-gray-100 whitespace-nowrap">{{ $ea->releases->isNotEmpty() ? '₱' . number_format($ea->releases->sum('amount'), 2) : '—' }}</td>
+                                <td class="px-4 py-3 text-right">
+                                    <a href="{{ route('education.applications.show', $ea) }}" class="p-1.5 rounded text-gray-400 hover:text-primary hover:bg-primary/10 transition-colors inline-flex">
+                                        <i class="mgc_eye_line text-sm"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @endif
+            </div>
+            @endif
+
             {{-- ── Tab: Activity log (everything recorded about this citizen) ── --}}
             @if($activity !== null)
             @php
@@ -833,16 +949,12 @@
                         'citizen_id'       => ['Barangay ID', 'mgc_idcard_line', null],
                         'document_request' => ['Document', 'mgc_file_line', \Illuminate\Support\Facades\Route::has('documents.requests.show') ? route('documents.requests.show', $log->subject_id) : null],
                         'healthcheckup'    => ['Health', 'mgc_heartbeat_line', route('health.show', $log->subject_id)],
+                        'edu_application'  => ['Education', 'mgc_school_line', route('education.applications.show', $log->subject_id)],
                         'blotter'          => ['Blotter', 'mgc_shield_line', route('blotters.show', $log->subject_id)],
                         default            => [\Illuminate\Support\Str::headline($log->subject_type), 'mgc_history_line', null],
                     };
                 };
-                $fieldName = fn($k) => [
-                    'fname' => 'First name', 'mname' => 'Middle name', 'lname' => 'Last name', 'bday' => 'Birthday', 'bplace' => 'Birthplace',
-                    'is_verify' => 'Verified', 'is_pwd' => 'PWD', 'is_soloparents' => 'Solo parent', 'voters' => 'Voter', 'pricinct_no' => 'Precinct no.',
-                    'ic_fullname' => 'Emergency contact', 'ic_contact' => 'Emergency contact no.', 'ic_address' => 'Emergency contact address',
-                    'ic_relationship' => 'Emergency contact relation', 'year_stay' => 'Resident since', 'profile' => 'Photo',
-                ][$k] ?? \Illuminate\Support\Str::headline($k);
+                $fieldName = fn($k) => \App\Support\CitizenChanges::label($k);
                 $val = fn($v) => is_array($v) ? implode(', ', array_map(fn($x) => is_scalar($x) ? $x : json_encode($x), $v)) : (string) ($v ?? '—');
                 $activityByDay = $activity->groupBy(fn($l) => $l->created_at->format('Y-m-d'));
             @endphp
@@ -875,8 +987,8 @@
                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase {{ $actColors[$log->action] ?? 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' }}">{{ str_replace('_', ' ', $log->action) }}</span>
                                     <span class="text-[11px] text-gray-400">{{ $area }}</span>
-                                    <span class="text-[11px] text-gray-400 ms-auto whitespace-nowrap" title="{{ $log->created_at->format('M d, Y h:i A') }}">
-                                        {{ $log->created_at->format('h:i A') }} · {{ $log->user?->name ?? 'System' }}
+                                    <span class="text-[11px] text-gray-400 ms-auto whitespace-nowrap" title="{{ $log->created_at->format('M d, Y g:i A') }}">
+                                        {{ $log->created_at->format('g:i A') }} · {{ $log->user?->name ?? 'System' }}
                                     </span>
                                 </div>
                                 <p class="text-sm text-gray-700 dark:text-gray-200 mt-0.5">

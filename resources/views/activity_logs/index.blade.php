@@ -64,6 +64,9 @@
                         <option value="tag"      {{ ($filters['subject_type'] ?? '') === 'tag'      ? 'selected' : '' }}>Tag</option>
                         <option value="blotter"  {{ ($filters['subject_type'] ?? '') === 'blotter'  ? 'selected' : '' }}>Blotter</option>
                         <option value="legislation" {{ ($filters['subject_type'] ?? '') === 'legislation' ? 'selected' : '' }}>Ordinances &amp; Resolutions</option>
+                        <option value="ayuda" {{ ($filters['subject_type'] ?? '') === 'ayuda' ? 'selected' : '' }}>Ayuda</option>
+                        <option value="edu_program" {{ ($filters['subject_type'] ?? '') === 'edu_program' ? 'selected' : '' }}>Education Assistance program</option>
+                        <option value="edu_application" {{ ($filters['subject_type'] ?? '') === 'edu_application' ? 'selected' : '' }}>Education Assistance beneficiary</option>
                         <option value="official" {{ ($filters['subject_type'] ?? '') === 'official' ? 'selected' : '' }}>Official</option>
                         <option value="settings" {{ ($filters['subject_type'] ?? '') === 'settings' ? 'selected' : '' }}>Settings</option>
                         <option value="export"   {{ ($filters['subject_type'] ?? '') === 'export'   ? 'selected' : '' }}>Export</option>
@@ -221,7 +224,7 @@
                                 @php $newVal = $props['after'][$field] ?? null; @endphp
                                 @if($oldVal !== $newVal)
                                 <div>
-                                    <span class="font-medium text-gray-600 dark:text-gray-300 capitalize">{{ $field }}</span>:
+                                    <span class="font-medium text-gray-600 dark:text-gray-300">{{ \App\Support\CitizenChanges::label($field) }}</span>:
                                     <span class="text-danger/80 line-through">{{ Str::limit((string)$oldVal, 25) ?: 'empty' }}</span>
                                     <span class="text-gray-400 mx-0.5">→</span>
                                     <span class="text-success/90">{{ Str::limit((string)$newVal, 25) ?: 'empty' }}</span>
@@ -240,7 +243,7 @@
                                 @if($isKeyed)
                                     @foreach($preview as $field => $diff)
                                         <div class="text-xs">
-                                            <span class="font-medium text-gray-600 dark:text-gray-300 capitalize">{{ $field }}</span>:
+                                            <span class="font-medium text-gray-600 dark:text-gray-300">{{ \App\Support\CitizenChanges::label($field) }}</span>:
                                             <span class="text-danger/80 line-through">{{ Str::limit($diff['from'], 30) }}</span>
                                             <span class="text-gray-400 mx-0.5">→</span>
                                             <span class="text-success/90">{{ Str::limit($diff['to'], 30) }}</span>

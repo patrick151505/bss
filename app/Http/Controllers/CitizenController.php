@@ -679,18 +679,22 @@ class CitizenController extends Controller
             ? \App\Models\HealthCheckup::where('citizen_id', $citizen->id)->pluck('id')
             : collect();
         $blotterIds = \App\Models\BlotterParty::where('citizen_id', $citizen->id)->pluck('blotter_id')->unique();
+        $eduIds     = auth()->user()->can('education.view')
+            ? \App\Models\EduApplication::withTrashed()->where('citizen_id', $citizen->id)->pluck('id')
+            : collect();
 
         // subject_type casing differs between older and newer entries ("Citizen" / "citizen"),
         // so match case-insensitively.
         $type = fn($q, string $t, $ids) => $q->orWhere(fn($w) => $w->whereRaw('LOWER(subject_type) = ?', [strtolower($t)])->whereIn('subject_id', $ids));
 
         return ActivityLog::with('user')
-            ->where(function ($q) use ($citizen, $documentIds, $healthIds, $blotterIds, $type) {
+            ->where(function ($q) use ($citizen, $documentIds, $healthIds, $blotterIds, $eduIds, $type) {
                 $type($q, 'citizen', [$citizen->id]);
                 $type($q, 'citizen_id', [$citizen->id]);
                 if ($documentIds->isNotEmpty()) $type($q, 'document_request', $documentIds);
                 if ($healthIds->isNotEmpty())   $type($q, 'HealthCheckup', $healthIds);
                 if ($blotterIds->isNotEmpty())  $type($q, 'blotter', $blotterIds);
+                if ($eduIds->isNotEmpty())      $type($q, 'edu_application', $eduIds);
             })
             ->orderByDesc('created_at')->orderByDesc('id')
             ->limit(200)
@@ -830,24 +834,8 @@ class CitizenController extends Controller
             }
         }
 
-        // Capture changed fields before saving
-        $trackFields = [
-            'fname', 'lname', 'mname', 'suffix', 'gender', 'civil_status',
-            'bday', 'bplace', 'citizenship', 'occupation',
-            'address', 'contact', 'email',
-            'approval_status', 'is_active', 'is_pwd', 'is_soloparents',
-            'voters', 'pricinct_no', 'is_verify',
-        ];
-        $changed = [];
-        foreach ($trackFields as $field) {
-            $reqVal = (string) ($request->input($field) ?? '');
-            $curVal = $citizen->$field instanceof \Carbon\Carbon
-                ? $citizen->$field->format('Y-m-d')
-                : (string) ($citizen->$field ?? '');
-            if ($reqVal !== $curVal) {
-                $changed[$field] = ['from' => $curVal ?: '—', 'to' => $reqVal ?: '—'];
-            }
-        }
+        // Before / after of every editable field, for the Activity Log.
+        $before = \App\Support\CitizenChanges::snapshot($citizen);
 
         // Profile photo upload
         $profilePath = $citizen->profile;
@@ -898,9 +886,12 @@ class CitizenController extends Controller
             'date_last_updated' => now(),
         ]);
 
+        $changed = \App\Support\CitizenChanges::diff($before, \App\Support\CitizenChanges::snapshot($citizen->refresh()), $request->hasFile('profile'));
         ActivityLog::record(
             'updated', 'citizen', $citizen->id,
-            "{$citizen->lname}, {$citizen->fname} was updated",
+            $changed
+                ? "{$citizen->lname}, {$citizen->fname} was updated (" . count($changed) . ' ' . (count($changed) === 1 ? 'field' : 'fields') . ')'
+                : "{$citizen->lname}, {$citizen->fname} was saved with no changes",
             ['changed' => $changed]
         );
 
@@ -1212,6 +1203,30 @@ class CitizenController extends Controller
                 ])->filter()->implode(' · ');
                 $add('health', 'mgc_heartbeat_line', 'Health check-up', $sub ?: null,
                     $alerts ? $alerts[0][0] : 'Normal', $alerts ? $alerts[0][1] : 'success', $h->checked_at, route('health.show', $h));
+            }
+        }
+
+        if ($user->can('ayuda.view')) {
+            $aq = \App\Models\AyudaRecipient::with(['ayuda.items', 'citizen'])->concerning($citizen);
+            $counts['ayuda'] = (clone $aq)->count();
+            foreach ($aq->latest()->limit(50)->get() as $r) {
+                $for = $r->household_id ? 'for household ' . $r->unitCode() : ($r->family_id ? 'for family ' . $r->unitCode() : null);
+                $add('ayuda', 'mgc_gift_line', 'Ayuda · ' . ($r->ayuda?->name ?? ''),
+                    collect([$r->ayuda?->givenLabel(), $for])->filter()->implode(' · '),
+                    $r->claimed_at ? 'Claimed' : 'Not yet claimed', $r->claimed_at ? 'success' : 'warning',
+                    $r->claimed_at ?? $r->created_at, route('ayuda.show', $r->ayuda_id));
+            }
+        }
+
+        if ($user->can('education.view')) {
+            $eq = \App\Models\EduApplication::with(['program', 'releases'])->where('citizen_id', $citizen->id);
+            $counts['education'] = (clone $eq)->count();
+            $eduTone = ['yellow' => 'warning', 'blue' => 'info', 'orange' => 'warning', 'green' => 'success', 'red' => 'danger', 'gray' => 'gray'];
+            foreach ($eq->latest()->limit(50)->get() as $e) {
+                $paid = $e->releases->sum('amount');
+                $add('education', 'mgc_school_line', 'Education Assistance · ' . ($e->program?->name ?? 'program'),
+                    trim($e->school_name . ' · ' . $e->levelLabel(true) . ($paid ? ' · ₱' . number_format($paid, 2) . ' released' : '')),
+                    $e->statusLabel(), $eduTone[$e->statusTone()] ?? 'gray', $e->created_at, route('education.applications.show', $e));
             }
         }
 

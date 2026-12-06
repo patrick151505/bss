@@ -25,6 +25,9 @@ class RoleController extends Controller
             'blotter'       => 'Blotter',
             'legislation'   => 'Ordinances & Resolutions',
             'health'        => 'Health Check-ups',
+            'education'     => 'Education Assistance',
+            'ayuda'         => 'Ayuda',
+            'bdrrm'         => 'BDRRM (Disasters)',
             'documents'     => 'Documents',
             // The inventory areas share one "Inventory" box; each area is a labeled
             // row inside it (see SUBGROUPS). Order here = order of the rows.
@@ -95,7 +98,7 @@ class RoleController extends Controller
     ];
 
     /** Checkbox order within a row: view first, delete last. */
-    const ACTION_ORDER = [1 => 'view', 'create', 'generate', 'print', 'edit', 'reset', 'approve', 'tag', 'signature', 'template', 'stock', 'export', 'import', 'archive', 'restore', 'hold', 'income', 'demographics', 'fees', 'void', 'use', 'delete'];
+    const ACTION_ORDER = [1 => 'view', 'create', 'generate', 'print', 'edit', 'reset', 'approve', 'tag', 'signature', 'template', 'stock', 'export', 'import', 'archive', 'restore', 'hold', 'income', 'demographics', 'fees', 'void', 'release', 'checkin', 'manage', 'use', 'delete'];
 
     /** Short hints shown next to actions whose meaning isn't obvious. */
     public static function actionHint(string $permission): ?string
@@ -118,6 +121,13 @@ class RoleController extends Controller
             'inventory_schedule.edit'    => 'change, complete, cancel',
             'documents.fees'             => 'Fee Summary: possible income, fees collected, print',
             'health.dispense'            => 'give medicines from Inventory stock',
+            'education.create'           => 'programs and beneficiaries',
+            'education.approve'          => 'approve, waitlist or decline students',
+            'education.release'          => 'record the release of assistance',
+            'ayuda.edit'                 => 'rules, update the list, add or remove people, start or close',
+            'ayuda.release'              => 'scan IDs and mark claimed on distribution day',
+            'bdrrm.checkin'              => 'check evacuees in and out at an evacuation center',
+            'bdrrm.manage'               => 'incidents, evacuation centers, close an incident',
             'users.reset'                => 'email a user a link to set a new password',
             'kiosk.use'                  => 'open the self-service kiosk screen on any device',
             'legislation.approve'        => 'advance status: readings, approval, effectivity, veto; timeline notes',

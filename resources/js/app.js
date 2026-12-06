@@ -11,6 +11,23 @@ import feather from 'feather-icons';
 import jQuery from 'jquery';
 window.$ = window.jQuery = jQuery;
 
+// The sidebar collapsed / expanded with the topbar menu button is remembered
+// across refreshes (desktop only). Keep the key in sync with config.js and the
+// pre-paint script in layouts/vertical.blade.php.
+const SIDENAV_TOGGLED_KEY = '__SIDENAV_TOGGLED__';
+const SIDENAV_VIEWS = ['default', 'sm', 'md', 'hidden', 'hover', 'hover-active'];
+
+function rememberedSidenavView() {
+    try {
+        var v = localStorage.getItem(SIDENAV_TOGGLED_KEY);
+        return SIDENAV_VIEWS.indexOf(v) !== -1 ? v : null;
+    } catch (e) { return null; }
+}
+
+function forgetSidenavToggle() {
+    try { localStorage.removeItem(SIDENAV_TOGGLED_KEY); } catch (e) { /* storage unavailable */ }
+}
+
 class App {
 
     // Components
@@ -222,6 +239,7 @@ class ThemeCustomizer {
         this.changeLayoutPosition(this.config.layout.position);
         this.changeTopbarColor(this.config.topbar.color);
         this.changeMenuColor(this.config.menu.color);
+        forgetSidenavToggle();
         this.changeSidenavView(this.config.sidenav.view);
         this.adjustLayout();
     }
@@ -267,6 +285,7 @@ class ThemeCustomizer {
 
         document.querySelectorAll('input[name=data-sidenav-view]').forEach(function (element) {
             element.addEventListener('change', function (e) {
+                forgetSidenavToggle();
                 self.changeSidenavView(element.value);
             })
         });
@@ -303,19 +322,18 @@ class ThemeCustomizer {
                         self.hideBackdrop();
                     }
                 } else {
+                    var next;
                     if (configView == 'hidden') {
-                        if (view === 'hidden') {
-                            self.changeSidenavView(configView == 'hidden' ? 'default' : configView, false);
-                        } else {
-                            self.changeSidenavView('hidden', false);
-                        }
+                        next = view === 'hidden' ? 'default' : 'hidden';
                     } else {
-                        if (view === 'sm') {
-                            self.changeSidenavView(configView == 'sm' ? 'default' : configView, false);
-                        } else {
-                            self.changeSidenavView('sm', false);
-                        }
+                        next = view === 'sm' ? (configView == 'sm' ? 'default' : configView) : 'sm';
                     }
+                    self.changeSidenavView(next, false);
+                    // Remember the collapsed / expanded choice so a refresh keeps it.
+                    try {
+                        if (next === configView) localStorage.removeItem(SIDENAV_TOGGLED_KEY);
+                        else localStorage.setItem(SIDENAV_TOGGLED_KEY, next);
+                    } catch (e) { /* storage unavailable */ }
                 }
             });
         }
@@ -396,7 +414,9 @@ class ThemeCustomizer {
         if (window.innerWidth <= 1140) {
             self.changeSidenavView('mobile', false);
         } else {
-            self.changeSidenavView(self.config.sidenav.view);
+            var toggled = rememberedSidenavView();
+            if (toggled) self.changeSidenavView(toggled, false);
+            else self.changeSidenavView(self.config.sidenav.view);
         }
     }
 

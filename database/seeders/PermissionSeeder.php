@@ -34,6 +34,14 @@ class PermissionSeeder extends Seeder
             'legislation'   => ['view', 'create', 'edit', 'delete', 'approve'],
             // Health check-ups. dispense = give medicines from Inventory stock.
             'health'        => ['view', 'create', 'edit', 'delete', 'dispense'],
+            // Education Assistance. approve = approve, waitlist or decline students;
+            // release = record the assistance handed to them.
+            'education'     => ['view', 'create', 'edit', 'delete', 'approve', 'release'],
+            // Ayuda (aid distribution). release = mark recipients as claimed.
+            'ayuda'         => ['view', 'create', 'edit', 'delete', 'release'],
+            // BDRRM (disasters). checkin = check evacuees in and out at a center;
+            // manage = incidents, evacuation centers, close an incident.
+            'bdrrm'         => ['view', 'checkin', 'manage'],
             // void = cancel a released document while keeping it on record.
             'documents'     => ['view', 'create', 'edit', 'delete', 'void', 'fees'],
             // Inventory is split per area. stock = stock-in and adjustments;
@@ -94,6 +102,9 @@ class PermissionSeeder extends Seeder
                 'blotter.create', 'blotter.edit',
                 'legislation.create', 'legislation.edit',
                 'health.create', 'health.edit',
+                'education.create', 'education.edit',
+                'ayuda.create', 'ayuda.edit', 'ayuda.release',
+                'bdrrm.checkin',
                 'events.create', 'events.edit',
                 'tags.create', 'tags.edit',
             ]));

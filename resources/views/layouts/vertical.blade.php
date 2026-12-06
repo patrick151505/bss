@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="dark" data-sidenav-view="{{ $sidenav ?? 'default' }}">
+<html lang="en" data-mode="dark" data-menu-color="dark" data-sidenav-view="{{ $sidenav ?? 'default' }}">
 
 <head>
     {{-- Apply the saved theme BEFORE the first paint.
@@ -13,6 +13,15 @@
     <script>
     (function () {
         try {
+            // Sidebar collapsed / expanded with the menu button: keep it after a refresh (desktop only).
+            var toggled = localStorage.getItem('__SIDENAV_TOGGLED__');
+            if (window.innerWidth > 1140 && ['default', 'sm', 'md', 'hidden', 'hover', 'hover-active'].indexOf(toggled) !== -1) {
+                var root = document.documentElement;
+                root.setAttribute('data-sidenav-base', root.getAttribute('data-sidenav-view'));
+                root.setAttribute('data-sidenav-view', toggled);
+            }
+        } catch (e) { /* storage unavailable */ }
+        try {
             var saved = localStorage.getItem('__CONFIG__');
             if (!saved) return;
             var cfg = JSON.parse(saved);
@@ -20,7 +29,7 @@
             if (cfg.theme)            html.setAttribute('data-mode', cfg.theme);
             if (cfg.direction)        html.setAttribute('dir', cfg.direction);
             if (cfg.topbar && cfg.topbar.color) html.setAttribute('data-topbar-color', cfg.topbar.color);
-            if (cfg.menu   && cfg.menu.color)   html.setAttribute('data-menu-color',   cfg.menu.color);
+            // The side menu is always dark, in light mode too (set on <html> above).
             if (cfg.layout) {
                 if (cfg.layout.width)    html.setAttribute('data-layout-width',    cfg.layout.width);
                 if (cfg.layout.position) html.setAttribute('data-layout-position', cfg.layout.position);
