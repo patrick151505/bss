@@ -675,7 +675,7 @@
             <input type="hidden" id="relation-family-id">
             <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Relation <span class="text-danger">*</span></label>
-                <select id="relation-select" class="form-select w-full">
+                <select id="relation-select" class="form-select w-full" data-creatable data-create-noun="relation" data-create-url="{{ route('relations.store') }}">
                     <option value="">Select relation…</option>
                     @foreach($relations as $rel)
                         <option value="{{ $rel->id }}">{{ $rel->description }}</option>
@@ -734,6 +734,7 @@
 
 @push('inline-scripts')
 @include('partials.zone-field-types')
+@include('partials.creatable-select')
 <script>
 // Blk / Lot / Phase starting with a number get their label (Blk 4); starting with a letter, shown as typed (a street).
 function partLabel(v, label) { v = String(v).trim(); return /^\d/.test(v) ? label + ' ' + v : v; }

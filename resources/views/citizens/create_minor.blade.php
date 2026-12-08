@@ -164,7 +164,7 @@
 
                     <div>
                         <label class="form-label">Relation to Parent <span class="text-danger">*</span></label>
-                        <select name="relation_id" class="form-select" required>
+                        <select name="relation_id" class="form-select" required data-creatable data-create-noun="relation" data-create-url="{{ route('relations.store') }}">
                             <option value="">— Select —</option>
                             @foreach($relations as $rel)
                                 <option value="{{ $rel->id }}" {{ old('relation_id') == $rel->id ? 'selected' : '' }}>
@@ -365,6 +365,7 @@
 @endsection
 
 @section('script')
+@include('partials.creatable-select')
 <script>
 const PARENT_SEARCH_URL = '{{ route('citizens.parent-search') }}';
 const STORE_URL         = '{{ route('citizens.store-minor') }}';

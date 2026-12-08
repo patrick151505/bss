@@ -139,6 +139,7 @@
                             @can('documents.delete')
                             <form method="POST" action="{{ route('documents.purposes.destroy', $p) }}" id="del-purpose-{{ $p->id }}">
                                 @csrf @method('DELETE')
+                                <input type="hidden" name="replace_with" value="">
                                 <button type="button" title="Delete" class="btn btn-sm bg-danger/25 text-danger hover:bg-danger hover:text-white"
                                         data-name="{{ $p->name }}"
                                         onclick="deletePurpose({{ $p->id }}, this.dataset.name, {{ $p->used }})">
@@ -163,7 +164,7 @@
     <p class="flex gap-2"><i class="mgc_information_line text-info shrink-0 mt-0.5"></i>
         A purpose typed on New Request that isn't on the list is added here automatically.</p>
     <p class="flex gap-2"><i class="mgc_information_line text-info shrink-0 mt-0.5"></i>
-        <span><b>Hidden</b> purposes are not offered on New Request or the kiosk, but past requests keep them. A purpose already used can be hidden, not deleted.</span></p>
+        <span><b>Hidden</b> purposes are not offered on New Request or the kiosk, but past requests keep them. Deleting a purpose that is already used asks which purpose its requests should have instead.</span></p>
     <p class="flex gap-2"><i class="mgc_information_line text-info shrink-0 mt-0.5"></i>
         <span>The order here is the order on New Request and the kiosk (the kiosk shows the first 12). <b>A–Z</b> sorts by name; <b>Manual</b> lets you drag rows, starting from the A–Z order.</span></p>
 </div>
@@ -264,18 +265,42 @@ function closePurposeModal() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePurposeModal(); });
 
+// Every purpose, for the "move its requests to" choice when deleting one that is in use.
+const ALL_PURPOSES = @json($purposes->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'active' => (bool) $p->is_active])->values());
+
 function deletePurpose(id, name, used) {
+    const swalColor = (c) => () => document.querySelector('.swal2-confirm').style.setProperty('background-color', c, 'important');
+    const form = document.getElementById('del-purpose-' + id);
+
     if (used > 0) {
+        // Like deleting a tag: its requests must move to another purpose first.
+        const options = {};
+        ALL_PURPOSES.filter(p => p.id !== id).forEach(p => { options[p.id] = p.name + (p.active ? '' : ' (hidden)'); });
+        if (!Object.keys(options).length) {
+            Swal.fire({ title: "Can't delete \"" + name + "\"", icon: 'info', didOpen: swalColor('#727cf5'),
+                text: 'It is used on ' + used + ' request' + (used === 1 ? '' : 's') + '. Add another purpose first to move them to, or hide this one instead.' });
+            return;
+        }
         Swal.fire({
-            title: 'Can\'t delete "' + name + '"',
-            text: 'It is used on ' + used + ' request' + (used === 1 ? '' : 's') + '. Hide it instead (eye button), so it is no longer offered.',
-            icon: 'info',
-            didOpen: () => {
-                document.querySelector('.swal2-confirm').style.setProperty('background-color', '#727cf5', 'important');
-            },
+            title: 'Delete "' + name + '"?',
+            html: 'It is used on <b>' + used + '</b> request' + (used === 1 ? '' : 's') + '.<br>Choose the purpose those requests will have instead:',
+            icon: 'warning',
+            input: 'select',
+            inputOptions: options,
+            inputPlaceholder: '— Choose a purpose —',
+            inputValidator: v => !v && 'Choose a purpose to move the requests to.',
+            showCancelButton: true,
+            confirmButtonText: 'Move and delete',
+            reverseButtons: true,
+            didOpen: swalColor('#fa5c7c'),
+        }).then(r => {
+            if (!r.isConfirmed) return;
+            form.querySelector('[name="replace_with"]').value = r.value;
+            form.submit();
         });
         return;
     }
+
     Swal.fire({
         title: 'Delete "' + name + '"?',
         text: 'It will no longer be offered in the Purpose list.',
@@ -283,10 +308,8 @@ function deletePurpose(id, name, used) {
         showCancelButton: true,
         confirmButtonText: 'Yes, delete',
         reverseButtons: true,
-        didOpen: () => {
-            document.querySelector('.swal2-confirm').style.setProperty('background-color', '#fa5c7c', 'important');
-        },
-    }).then(r => { if (r.isConfirmed) document.getElementById('del-purpose-' + id).submit(); });
+        didOpen: swalColor('#fa5c7c'),
+    }).then(r => { if (r.isConfirmed) form.submit(); });
 }
 </script>
 @endpush

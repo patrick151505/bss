@@ -105,6 +105,8 @@ Route::get('register/citizen/{token}/done', [\App\Http\Controllers\PublicRegistr
 // });
 
 Route::middleware('auth')->group(function () {
+    // Type a relation to the family head that is not in the list yet (checks create/edit inside).
+    Route::post('relations', [\App\Http\Controllers\RelationController::class, 'store'])->name('relations.store');
     Route::get('dashboard/activity', [\App\Http\Controllers\ActivityDashboardController::class, 'index'])->name('dashboard.activity');
 
     // Top-bar bell: the signed-in user's own notifications.

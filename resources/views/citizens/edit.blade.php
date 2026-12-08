@@ -757,7 +757,7 @@
                     <option value="">— Select Family —</option>
                 </select>
                 <label class="form-label">Relation to Family Head <span class="text-danger">*</span></label>
-                <select id="hh-relation-select" class="form-select">
+                <select id="hh-relation-select" class="form-select" data-creatable data-create-noun="relation" data-create-url="{{ route('relations.store') }}">
                     <option value="">— Select Relation —</option>
                     @foreach($relations as $rel)
                         <option value="{{ $rel->id }}">{{ $rel->description }}</option>
@@ -1241,6 +1241,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 @push('inline-scripts')
 @include('partials.zone-field-types')
+@include('partials.creatable-select')
 <script>
 // Renting: ask for the house owner's name.
 (function () {

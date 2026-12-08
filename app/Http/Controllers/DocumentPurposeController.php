@@ -136,20 +136,39 @@ class DocumentPurposeController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function destroy(DocumentPurpose $purpose)
+    /**
+     * Delete a purpose. Like deleting a tag: when requests already use it, another purpose
+     * must be chosen, and those requests are moved to it before the purpose is removed.
+     */
+    public function destroy(Request $request, DocumentPurpose $purpose)
     {
-        $used = DocumentRequest::whereRaw('LOWER(purpose) = ?', [mb_strtolower($purpose->name)])->count();
+        $name = $purpose->name;
+        $used = DocumentRequest::whereRaw('LOWER(purpose) = ?', [mb_strtolower($name)])->count();
+
+        $replacement = null;
         if ($used) {
-            return back()->with('error', "\"{$purpose->name}\" is used on {$used} " . \Str::plural('request', $used)
-                . '. Hide it instead, so past requests keep their purpose.');
+            $replacement = DocumentPurpose::whereKey($request->integer('replace_with'))
+                ->whereKeyNot($purpose->id)->first();
+            if (! $replacement) {
+                return back()->with('error', "\"{$name}\" is used on {$used} " . \Str::plural('request', $used)
+                    . '. Choose another purpose to move them to, then delete.');
+            }
         }
 
-        $name = $purpose->name;
-        $purpose->delete();
+        DB::transaction(function () use ($purpose, $name, $replacement) {
+            if ($replacement) {
+                DocumentRequest::whereRaw('LOWER(purpose) = ?', [mb_strtolower($name)])
+                    ->update(['purpose' => $replacement->name]);
+            }
+            $purpose->delete();
+        });
 
-        ActivityLog::record('deleted', 'document_purpose', null, "Document purpose \"{$name}\" deleted");
+        ActivityLog::record('deleted', 'document_purpose', null,
+            "Document purpose \"{$name}\" deleted" . ($replacement ? "; its {$used} " . \Str::plural('request', $used) . " now have \"{$replacement->name}\"" : ''),
+            $replacement ? ['replaced_with' => $replacement->name, 'requests_moved' => $used] : []);
 
-        return back()->with('success', "Purpose \"{$name}\" deleted.");
+        return back()->with('success', "Purpose \"{$name}\" deleted."
+            . ($replacement ? " {$used} " . \Str::plural('request', $used) . " moved to \"{$replacement->name}\"." : ''));
     }
 
     private function uniqueName(?int $exceptId = null): \Closure
