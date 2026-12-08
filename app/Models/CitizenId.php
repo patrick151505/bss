@@ -93,6 +93,7 @@ class CitizenId extends Model
             'bday'            => $c->bday?->format($dateFormat) ?? '—',
             'bplace'          => $c->bplace ?: '—',
             'gender'          => $c->gender === null ? '—' : ((int) $c->gender === 1 ? 'Male' : 'Female'),
+            'civil_status'    => trim((string) $c->civilStatus?->description) ?: '—',
             'address'         => $c->full_address ?: '—',
             'contact'         => $c->contact ?? '—',
             'since'           => $c->year_stay?->format('Y') ?? '—',

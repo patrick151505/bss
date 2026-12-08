@@ -15,7 +15,7 @@ $bgBackUrl  = $tpl->bg_back  ? asset(str_replace('public/', 'storage/', $tpl->bg
 $fieldGroups = [
     'Name'        => [['full_name','Full name'],['lname','Surname'],['fname','First name'],['mname','Middle name'],['suffix','Suffix']],
     'ID Details'  => [['id_no','ID number'],['date_issued','Date issued'],['valid_until','Valid until'],['since','Member since'],['precinct_no','Precinct no.'],['qrcode_value','QR text']],
-    'Personal'    => [['bday','Birth date'],['bplace','Birthplace'],['gender','Gender']],
+    'Personal'    => [['bday','Birth date'],['bplace','Birthplace'],['gender','Gender'],['civil_status','Civil status']],
     // Each prints its label only when it applies to the citizen (blank otherwise).
     'Sector'      => [['sectors','All sectors'],['pwd','PWD'],['solo_parent','Solo parent'],['senior','Senior citizen']],
     'Contact'     => [['address','Address'],['contact','Contact #']],
@@ -32,7 +32,7 @@ if ($citizenCustom->isNotEmpty()) {
 $sample = [
     'full_name'=>'DELA CRUZ, JUAN S.','lname'=>'DELA CRUZ','fname'=>'Juan','mname'=>'Santos','suffix'=>'',
     'id_no'=>'EBT-001938','date_issued'=>'July 24, 2026','valid_until'=>'Jul 24, 2028','since'=>'June 2021',
-    'precinct_no'=>'0224D','qrcode_value'=>'abc123','bday'=>'May 01, 1998','bplace'=>'Cabuyao City, Laguna','gender'=>'MALE',
+    'precinct_no'=>'0224D','qrcode_value'=>'abc123','bday'=>'May 01, 1998','bplace'=>'Cabuyao City, Laguna','gender'=>'MALE','civil_status'=>'Single',
     'pwd'=>'PWD','solo_parent'=>'SOLO PARENT','senior'=>'SENIOR CITIZEN','sectors'=>'PWD · SOLO PARENT · SENIOR CITIZEN',
     'address'=>'246 Circumferential St. Elsol Subd. Pob. Tres, Cab. Lag.','contact'=>'09761515249',
     'ic_name'=>'Princess Jyra Quirino','ic_relationship'=>'PARTNER','ic_contact'=>'09762680467',

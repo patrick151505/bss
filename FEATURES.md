@@ -170,6 +170,7 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - **Show only if**: any item can be limited to citizens who are PWD, a solo parent, a senior or a voter (e.g. a red "PWD" badge). It is hidden on everyone else's printed ID and marked with an amber tag in the designer.
 - **Date format** (ID card designer): short month (Dec 08, 2026, the default) or whole month (December 08, 2026) for every date on the card: birthday, date issued, valid until and added date fields. Shown in the designer preview and used when printing. Each item with a date tag also has its own **Date format** in its settings (Same as card / short / whole month), e.g. date issued in whole month while the birthday stays short.
 - **Active side** (ID card designer): a Front / Back switch above *Add to card* and an *Adding here* badge with a blue outline on the active side show where new items go; clicking a side or one of its items makes it active, and a new item is scrolled into view and flashes.
+- **Civil status** can be placed on the ID card (Add to card → Personal; tag `{{civil_status}}`).
 
 **Roles:** separate Barangay ID permissions: view, generate, print, signature (add or remove), and template (the ID Template designer). Buttons and the sidebar link only appear with the matching permission.
 
