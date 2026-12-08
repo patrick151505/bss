@@ -129,6 +129,18 @@ $sample['_dates'] = ['date_issued' => '2026-07-24', 'valid_until' => '2028-07-24
         <div class="card p-3 sticky top-20">
             <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-2">Add to card</p>
 
+            {{-- Which side new items go on --}}
+            <div class="mb-3">
+                <div class="grid grid-cols-2 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-600 text-xs font-semibold">
+                    <button type="button" id="side-btn-front" onclick="setActiveSide('front', true)" class="side-btn py-1.5 transition">Front</button>
+                    <button type="button" id="side-btn-back" onclick="setActiveSide('back', true)" class="side-btn py-1.5 transition">Back</button>
+                </div>
+                <p class="text-[10px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
+                    New items go on the <strong id="active-side-name" class="text-primary">Front</strong> side.
+                    Click a card to switch.
+                </p>
+            </div>
+
             <div class="space-y-3 max-h-[560px] overflow-y-auto pr-1">
                 @foreach($fieldGroups as $group => $fields)
                 <div>
@@ -166,11 +178,16 @@ $sample['_dates'] = ['date_issued' => '2026-07-24', 'valid_until' => '2028-07-24
             $bgUrl  = $side === 'front' ? $bgFrontUrl : $bgBackUrl;
             $orient = $side === 'front' ? ($tpl->orientation_front ?? 'landscape') : ($tpl->orientation_back ?? 'landscape');
         @endphp
-        <div class="card p-4">
+        <div class="card p-4 side-card transition" id="side-card-{{ $side }}" data-side="{{ $side }}">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold {{ $side==='front' ? 'bg-primary/15 text-primary' : 'bg-warning/15 text-warning' }}">{{ $label[0] }}</span>
                     <span class="font-semibold text-sm text-gray-800 dark:text-gray-100">{{ $label }} Side</span>
+                    <span id="active-badge-{{ $side }}" class="hidden inline-flex items-center gap-1 py-0.5 px-2 rounded-full text-[10px] font-semibold bg-primary text-white">
+                        <i class="mgc_add_circle_line"></i> Adding here
+                    </span>
+                    <button type="button" id="make-active-{{ $side }}" onclick="setActiveSide('{{ $side }}')"
+                            class="hidden text-[10px] text-gray-400 hover:text-primary underline">Add items here</button>
                 </div>
                 <div class="flex items-center gap-3">
                     {{-- Orientation --}}
@@ -699,9 +716,33 @@ function restoreGridPref() {
 }
 
 // ── Add elements ───────────────────────────────────────────────────────
+// The side new items go on: the one last clicked (card, item or the Front / Back switch).
+var activeSide = 'front';   // var: select() may run before this line
+function setActiveSide(side, scroll = false) {
+    activeSide = side;
+    ['front', 'back'].forEach(s => {
+        const on = s === side;
+        document.getElementById('side-card-' + s)?.classList.toggle('side-active', on);
+        document.getElementById('active-badge-' + s)?.classList.toggle('hidden', !on);
+        document.getElementById('make-active-' + s)?.classList.toggle('hidden', on);
+        const b = document.getElementById('side-btn-' + s);
+        if (b) {
+            b.classList.toggle('bg-primary', on); b.classList.toggle('text-white', on);
+            b.classList.toggle('text-gray-500', !on); b.classList.toggle('dark:text-gray-300', !on);
+        }
+    });
+    const name = document.getElementById('active-side-name');
+    if (name) name.textContent = side === 'front' ? 'Front' : 'Back';
+    if (scroll) document.getElementById('side-card-' + side)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+// Clicking anywhere on a side's card makes it the active side.
+document.querySelectorAll('.side-card').forEach(c => c.addEventListener('pointerdown', () => {
+    if (activeSide !== c.dataset.side) setActiveSide(c.dataset.side);
+}));
+setActiveSide('front');
+
 function currentSide() {
-    // Add to whichever side owns the selection, else front.
-    return selected?.side ?? 'front';
+    return activeSide;
 }
 function pushEl(side, el) {
     el.id = 'e' + (++_uid);
@@ -709,6 +750,10 @@ function pushEl(side, el) {
     renderSide(side);
     select(side, el.id);
     markDirty();
+    // Show where it landed: bring the card into view and flash the new item.
+    const node = document.querySelector('#canvas-' + side + ' .id-el[data-id="' + el.id + '"]');
+    document.getElementById('side-card-' + side)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (node) { node.classList.add('just-added'); setTimeout(() => node.classList.remove('just-added'), 1600); }
 }
 function addField(tag, label) {
     pushEl(currentSide(), { id:'', kind:'field', text:TAG(tag), x:10, y:10, w:120, fontSize:6, align:'left', bold:false });
@@ -829,6 +874,7 @@ function renderAll() { sizeCanvas('front'); sizeCanvas('back'); renderSide('fron
 // ── Selection + properties ─────────────────────────────────────────────
 function select(side, id) {
     selected = { side, id };
+    if (activeSide !== side) setActiveSide(side);
     document.querySelectorAll('.id-el').forEach(n => n.classList.remove('selected'));
     const node = document.querySelector('#canvas-'+side+' .id-el[data-id="'+id+'"]');
     if (node) node.classList.add('selected');
@@ -1551,6 +1597,13 @@ restoreGridPref();   // after the first render, so both canvases exist
 fontLinksChanged(true);   // load saved Google Fonts
 </script>
 <style>
+/* The side new items go on */
+.side-card.side-active { box-shadow: 0 0 0 2px #727cf5, 0 4px 14px rgba(114,124,245,.18); }
+.id-el.just-added { animation: idJustAdded 1.6s ease-out; }
+@keyframes idJustAdded {
+    0%, 40% { outline: 3px solid rgba(114,124,245,.9); outline-offset: 2px; background-color: rgba(114,124,245,.18); }
+    100%    { outline: 3px solid rgba(114,124,245,0); outline-offset: 6px; background-color: transparent; }
+}
 .id-canvas { image-rendering:auto; }
 .id-el {
     position:absolute; box-sizing:border-box; cursor:move; white-space:normal;
