@@ -182,6 +182,36 @@
                     @else
                         <p class="font-semibold text-success">FREE</p>
                     @endif
+                    @if($documentRequest->discount_label)
+                        <p class="text-xs text-success">{{ $documentRequest->discount_label }} discount {{ $documentRequest->discount_percent }}%
+                            <span class="text-gray-400">(from <s>₱ {{ number_format($documentRequest->base_fee, 2) }}</s>)</span></p>
+                    @endif
+                    @php
+                        $feeEditable = $documentRequest->documentType?->is_paid && $documentRequest->documentType?->fee_variable
+                            && ! in_array($documentRequest->status, ['released', 'rejected', 'voided'], true);
+                    @endphp
+                    @if($feeEditable)
+                    @can('documents.edit')
+                    <button type="button" class="text-xs text-primary hover:underline mt-0.5"
+                            onclick="document.getElementById('fee-edit-form').classList.toggle('hidden')">
+                        <i class="mgc_edit_line"></i> Change fee
+                    </button>
+                    <form id="fee-edit-form" method="POST" action="{{ route('documents.requests.fee', $documentRequest) }}"
+                          class="{{ $errors->has('fee_amount') ? '' : 'hidden' }} mt-2 flex items-start gap-2">
+                        @csrf @method('PATCH')
+                        <div>
+                            <div class="relative w-36">
+                                <span class="absolute inset-y-0 start-0 flex items-center ps-3 text-gray-400">₱</span>
+                                <input type="number" name="fee_amount" min="0" step="0.01" required class="form-input form-input-sm ps-7"
+                                       value="{{ old('fee_amount', number_format((float) ($documentRequest->base_fee ?? $documentRequest->fee), 2, '.', '')) }}">
+                            </div>
+                            @error('fee_amount')<p class="text-xs text-danger mt-1">{{ $message }}</p>@enderror
+                            <p class="text-[11px] text-gray-400 mt-1">Before discount. The discount is applied again.</p>
+                        </div>
+                        <button type="submit" class="btn btn-sm bg-primary text-white">Save</button>
+                    </form>
+                    @endcan
+                    @endif
                 </div>
                 @if($documentRequest->is_paid && $documentRequest->amount_paid !== null)
                 <div>

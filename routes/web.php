@@ -727,6 +727,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('can:documents.edit')->group(function () {
             Route::patch('requests/{documentRequest}/approve',  [DocumentRequestController::class, 'approve'])->name('requests.approve');
             Route::patch('requests/{documentRequest}/release',  [DocumentRequestController::class, 'release'])->name('requests.release');
+            Route::patch('requests/{documentRequest}/fee',      [DocumentRequestController::class, 'updateFee'])->name('requests.fee');
             Route::patch('requests/{documentRequest}/reject',   [DocumentRequestController::class, 'reject'])->name('requests.reject');
             Route::patch('requests/{documentRequest}/print',    [DocumentRequestController::class, 'countPrint'])->name('requests.print');
         });

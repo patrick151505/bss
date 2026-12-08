@@ -252,6 +252,72 @@ HTML,
 HTML,
             ],
             [
+                'name' => 'Signatures over line — 2 columns',
+                'desc' => 'Borderless, two signers side by side. Each: label, space to sign, a line, name in bold and position under it, centered. The right one uses the captain and signature image.',
+                'icon' => 'mgc_signature_line',
+                'html' => <<<'HTML'
+<p>&nbsp;</p>
+<table class="no-border" style="width:100%;">
+  <tr>
+    <td style="width:50%; text-align:center; vertical-align:top; padding:0 18px;">
+      <div style="text-align:left;">Prepared by:</div>
+      <div style="min-height:52px; display:flex; align-items:flex-end; justify-content:center;">&nbsp;</div>
+      <div style="display:inline-block; border-top:1px solid #000; margin-top:2px; padding:4px 8px 0; min-width:220px;">
+        <strong style="letter-spacing:0.5px;">{{ issued_by }}</strong><br>
+        <span style="font-size:0.9em;">Barangay Secretary</span>
+      </div>
+    </td>
+    <td style="width:50%; text-align:center; vertical-align:top; padding:0 18px;">
+      <div style="text-align:left;">Approved by:</div>
+      <div style="min-height:52px; display:flex; align-items:flex-end; justify-content:center;">{{ captain_signature [180] }}</div>
+      <div style="display:inline-block; border-top:1px solid #000; margin-top:2px; padding:4px 8px 0; min-width:220px;">
+        <strong style="letter-spacing:0.5px;">{{ captain }}</strong><br>
+        <span style="font-size:0.9em;">{{ captain_position }}</span>
+      </div>
+    </td>
+  </tr>
+</table>
+HTML,
+            ],
+            [
+                'name' => 'Signatures over line — 2 columns + center below',
+                'desc' => 'Borderless, two signers side by side and one centered under them (e.g. Prepared by, Certified by, Approved by the captain).',
+                'icon' => 'mgc_signature_line',
+                'html' => <<<'HTML'
+<p>&nbsp;</p>
+<table class="no-border" style="width:100%;">
+  <tr>
+    <td style="width:50%; text-align:center; vertical-align:top; padding:0 18px;">
+      <div style="text-align:left;">Prepared by:</div>
+      <div style="min-height:52px;">&nbsp;</div>
+      <div style="display:inline-block; border-top:1px solid #000; margin-top:2px; padding:4px 8px 0; min-width:220px;">
+        <strong style="letter-spacing:0.5px;">{{ issued_by }}</strong><br>
+        <span style="font-size:0.9em;">Barangay Secretary</span>
+      </div>
+    </td>
+    <td style="width:50%; text-align:center; vertical-align:top; padding:0 18px;">
+      <div style="text-align:left;">Certified by:</div>
+      <div style="min-height:52px;">&nbsp;</div>
+      <div style="display:inline-block; border-top:1px solid #000; margin-top:2px; padding:4px 8px 0; min-width:220px;">
+        <strong style="letter-spacing:0.5px;">NAME</strong><br>
+        <span style="font-size:0.9em;">Barangay Kagawad</span>
+      </div>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" style="text-align:center; padding-top:28px;">
+      <div>Approved by:</div>
+      <div style="min-height:52px; display:flex; align-items:flex-end; justify-content:center;">{{ captain_signature [180] }}</div>
+      <div style="display:inline-block; border-top:1px solid #000; margin-top:2px; padding:4px 8px 0; min-width:220px;">
+        <strong style="letter-spacing:0.5px;">{{ captain }}</strong><br>
+        <span style="font-size:0.9em;">{{ captain_position }}</span>
+      </div>
+    </td>
+  </tr>
+</table>
+HTML,
+            ],
+            [
                 'name' => 'Centered title',
                 'desc' => 'A bold, centered certificate heading.',
                 'icon' => 'mgc_text_line',
@@ -320,6 +386,10 @@ HTML,
             'description'          => 'nullable|string',
             'is_paid'              => 'boolean',
             'fee'                  => 'nullable|numeric|min:0',
+            'fee_variable'         => 'boolean',
+            'discounts'            => 'nullable|array',
+            'discounts.*.who'      => 'nullable|string|max:30',
+            'discounts.*.percent'  => 'nullable|integer|min:1|max:100',
             'requires_approval'    => 'boolean',
             'allow_body_edit'      => 'boolean',
             'allow_walkin'         => 'boolean',
@@ -344,6 +414,8 @@ HTML,
         $data['allow_kiosk']       = $request->boolean('allow_kiosk');
         $data['is_active']         = $request->boolean('is_active');
         $data['fee']               = $data['is_paid'] ? ($data['fee'] ?? 0) : 0;
+        $data['fee_variable']      = $data['is_paid'] && $request->boolean('fee_variable');
+        $data['discounts']         = $data['is_paid'] ? $this->cleanDiscounts($request) : null;
 
         $type = DocumentType::create($data);
 
@@ -381,6 +453,10 @@ HTML,
             'description'          => 'nullable|string',
             'is_paid'              => 'boolean',
             'fee'                  => 'nullable|numeric|min:0',
+            'fee_variable'         => 'boolean',
+            'discounts'            => 'nullable|array',
+            'discounts.*.who'      => 'nullable|string|max:30',
+            'discounts.*.percent'  => 'nullable|integer|min:1|max:100',
             'requires_approval'    => 'boolean',
             'allow_body_edit'      => 'boolean',
             'allow_walkin'         => 'boolean',
@@ -405,11 +481,27 @@ HTML,
         $data['allow_kiosk']       = $request->boolean('allow_kiosk');
         $data['is_active']         = $request->boolean('is_active');
         $data['fee']               = $data['is_paid'] ? ($data['fee'] ?? 0) : 0;
+        $data['fee_variable']      = $data['is_paid'] && $request->boolean('fee_variable');
+        $data['discounts']         = $data['is_paid'] ? $this->cleanDiscounts($request) : null;
         $documentType->update($data);
         $this->syncFields($documentType, $request);
 
         return redirect()->route('documents.types.edit', $documentType)
             ->with('success', 'Document type updated successfully.');
+    }
+
+    /** Discount rows from the form: one per group / tag (the biggest % kept), blank rows dropped. */
+    private function cleanDiscounts(Request $request): ?array
+    {
+        $out = [];
+        foreach ((array) $request->input('discounts', []) as $d) {
+            $who = trim((string) ($d['who'] ?? ''));
+            $pct = (int) ($d['percent'] ?? 0);
+            if ($who === '' || $pct < 1) continue;
+            if (! isset(DocumentType::DISCOUNT_GROUPS[$who]) && ! preg_match('/^tag:\d+$/', $who)) continue;
+            $out[$who] = max($out[$who] ?? 0, min(100, $pct));
+        }
+        return $out ? collect($out)->map(fn ($p, $w) => ['who' => $w, 'percent' => $p])->values()->all() : null;
     }
 
     public function toggle(DocumentType $documentType)

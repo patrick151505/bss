@@ -31,13 +31,15 @@
         : '<img id="sig-img-inner" style="display:none;' . $sigImgStyle . '">';
 
     $idNo       = $setting->formatCitizenId($c?->id);
-    $bday       = $c?->bday?->format('M d, Y') ?? '—';
+    // Every date on the card in the style set in the ID designer (short or whole month).
+    $dateFmt    = ($templates['front'] ?? null)?->dateFormat() ?? 'M d, Y';
+    $bday       = $c?->bday?->format($dateFmt) ?? '—';
     $gender     = match((int)($c?->gender ?? 0)) { 1=>'Male', 2=>'Female', default=>'—' };
     $address    = $c?->full_address ?: '—';
     $contact    = $c?->contact ?? '—';
     $since      = $c?->year_stay?->format('Y') ?? '—';
-    $validUntil = $citizenId->valid_until?->format('M d, Y') ?? '—';
-    $dateIssued = $citizenId->created_at?->format('F d, Y') ?? '—';
+    $validUntil = $citizenId->valid_until?->format($dateFmt) ?? '—';
+    $dateIssued = $citizenId->created_at?->format($dateFmt) ?? '—';
     // NOTE: column is spelled `pricinct_no` in eb_citizen (existing typo).
     $precinctNo = $c?->pricinct_no ?: '—';
     $brgyName   = $setting->barangay_name ?? 'BARANGAY';
@@ -70,6 +72,7 @@
             $c,
             $citizenId->created_at,
             $citizenId->valid_until,
+            $dateFmt,
         );
         unset($vals['qr_url']);   // not a template placeholder
         $vals['qr_img'] = $qrImgTag;
@@ -540,7 +543,7 @@ body {
                 </tr>
                 <tr>
                     <td style="white-space:nowrap;font-weight:bold;padding-right:5px;">DATE ISSUED:</td>
-                    <td style="text-decoration:underline;">{{ $citizenId->created_at->format('M d, Y') }}</td>
+                    <td style="text-decoration:underline;">{{ $citizenId->created_at->format($dateFmt) }}</td>
                 </tr>
                 <tr>
                     <td style="white-space:nowrap;font-weight:bold;padding-right:5px;">GENDER:</td>

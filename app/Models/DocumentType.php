@@ -39,6 +39,8 @@ class DocumentType extends Model
         'description',
         'is_paid',
         'fee',
+        'fee_variable',
+        'discounts',
         'requires_approval',
         'document_template_id',
         'document_template_version_id',
@@ -58,6 +60,15 @@ class DocumentType extends Model
         'allow_kiosk'       => 'boolean',
         'is_active'         => 'boolean',
         'fee'               => 'decimal:2',
+        'fee_variable'      => 'boolean',
+        'discounts'         => 'array',
+    ];
+
+    /** Groups a document discount can be given to (besides citizen tags). */
+    public const DISCOUNT_GROUPS = [
+        'pwd'         => 'PWD',
+        'senior'      => 'Senior citizen (60+)',
+        'solo_parent' => 'Solo parent',
     ];
 
     /** The type's color, falling back to the primary color if none is set. */
@@ -167,7 +178,87 @@ class DocumentType extends Model
 
     public function getFeeDisplayAttribute(): string
     {
-        return $this->is_paid ? '₱ ' . number_format($this->fee, 2) : 'FREE';
+        if (! $this->is_paid) return 'FREE';
+        if ($this->fee_variable) return (float) $this->fee > 0 ? 'Varies (usually ₱ ' . number_format($this->fee, 2) . ')' : 'Varies';
+        return '₱ ' . number_format($this->fee, 2);
+    }
+
+    /** Discount rules, cleaned: [['who' => 'pwd'|'senior'|'solo_parent'|'tag:5', 'percent' => 1..100, 'label' => 'PWD'], …] */
+    public function discountRules(): array
+    {
+        $tagNames = null;
+        return collect($this->discounts ?? [])
+            ->filter(fn ($d) => is_array($d) && ! empty($d['who']) && (int) ($d['percent'] ?? 0) > 0)
+            ->map(function ($d) use (&$tagNames) {
+                $who = (string) $d['who'];
+                if (str_starts_with($who, 'tag:')) {
+                    $tagNames ??= Tag::pluck('name', 'id');
+                    $name = $tagNames[(int) substr($who, 4)] ?? null;
+                    if ($name === null) return null;            // tag was deleted
+                    $label = $name;
+                } elseif (isset(self::DISCOUNT_GROUPS[$who])) {
+                    $label = self::DISCOUNT_GROUPS[$who] === 'Senior citizen (60+)' ? 'Senior citizen' : self::DISCOUNT_GROUPS[$who];
+                } else {
+                    return null;
+                }
+                return ['who' => $who, 'percent' => min(100, (int) $d['percent']), 'label' => $label];
+            })
+            ->filter()->values()->all();
+    }
+
+    /** "PWD 20% · Senior citizen free": the discounts in a short line. */
+    public function discountSummary(): string
+    {
+        return collect($this->discountRules())
+            ->map(fn ($r) => $r['label'] . ' ' . ($r['percent'] >= 100 ? 'free' : $r['percent'] . '%'))
+            ->implode(' · ');
+    }
+
+    /** The biggest discount this person qualifies for: ['percent' => 20, 'label' => 'PWD'] or null. */
+    public function discountFor(?Citizen $citizen): ?array
+    {
+        if (! $citizen || ! $this->is_paid) return null;
+        $rules = $this->discountRules();
+        if (! $rules) return null;
+
+        $tagIds = null;
+        $best = null;
+        foreach ($rules as $r) {
+            $applies = match (true) {
+                $r['who'] === 'pwd'         => (int) $citizen->is_pwd === 1,
+                $r['who'] === 'solo_parent' => (int) $citizen->is_soloparents === 1,
+                $r['who'] === 'senior'      => $citizen->bday && $citizen->bday->age >= 60,
+                default                     => in_array((int) substr($r['who'], 4),
+                                                   $tagIds ??= $citizen->tags()->pluck('eb_tags.id')->map(fn ($v) => (int) $v)->all(), true),
+            };
+            if ($applies && (! $best || $r['percent'] > $best['percent'])) {
+                $best = ['percent' => $r['percent'], 'label' => $r['label']];
+            }
+        }
+        return $best;
+    }
+
+    /**
+     * What this person pays: the fee (or, for a fee that varies, $amount), less their biggest discount.
+     * A request that ends at ₱0 is free (no OR number needed).
+     * Returns the request columns: is_paid, fee, base_fee, discount_percent, discount_label.
+     */
+    public function pricing(?Citizen $citizen, $amount = null): array
+    {
+        if (! $this->is_paid) {
+            return ['is_paid' => false, 'fee' => 0, 'base_fee' => null, 'discount_percent' => null, 'discount_label' => null];
+        }
+        $base = round((float) ($this->fee_variable && $amount !== null && $amount !== '' ? $amount : $this->fee), 2);
+        $disc = $base > 0 ? $this->discountFor($citizen) : null;
+        $fee  = $disc ? round($base * (100 - $disc['percent']) / 100, 2) : $base;
+
+        return [
+            'is_paid'          => $fee > 0,
+            'fee'              => $fee,
+            'base_fee'         => $base,
+            'discount_percent' => $disc['percent'] ?? null,
+            'discount_label'   => $disc['label'] ?? null,
+        ];
     }
 
     /**

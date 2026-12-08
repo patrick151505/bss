@@ -19,6 +19,27 @@
 return [
 
     [
+        'version' => '3.13',
+        'date'    => '2026-12-08',
+        'title'   => 'Date format on the Barangay ID',
+        'summary' => 'Choose whether dates on the Barangay ID show the short month (Dec 08, 2026) or the whole month (December 08, 2026).',
+        'changes' => [
+            ['type' => 'new', 'module' => 'Citizens', 'text' => 'Barangay ID card designer: a Date format choice, either short month (Dec 08, 2026) or whole month (December 08, 2026). It applies to every date on the card: birthday, date issued, valid until and your added date fields, in the designer preview and on the printed ID. The date issued now uses the short month by default, like the other dates. Each item that shows a date (for example Date Issued) also has its own Date format in its settings: Same as card, short month or whole month.'],
+        ],
+    ],
+    [
+        'version' => '3.12',
+        'date'    => '2026-12-07',
+        'title'   => 'Document fees that vary, discounts and signature blocks',
+        'summary' => 'A document fee can now be left open so staff type the amount on each request, and each document type can give discounts (or make it free) to PWD, senior citizens, solo parents or anyone with a tag.',
+        'changes' => [
+            ['type' => 'new', 'module' => 'Documents', 'text' => 'Document types can have a fee that is not fixed (Fee Settings, The fee is not fixed). Staff type the amount on New Request, starting from the usual fee. Kiosk requests come in with the usual fee, and Change fee on the request page sets the real amount before release.'],
+            ['type' => 'new', 'module' => 'Documents', 'text' => 'Discounts per document type (Fee Settings, Discounts): give PWD, senior citizens (60 and up), solo parents or anyone with a chosen tag a percent off, and 100% makes it free. The discount is applied by itself on New Request and at the kiosk (the biggest one if several apply), the review step and the request page show it with the original fee, and a document that ends up free needs no OR number and is issued right away when no approval is needed.'],
+            ['type' => 'improved', 'module' => 'Documents', 'text' => 'A Template Samples button next to Print Preview (new and edit document type) opens the samples in a new tab, so you can copy a sample and paste it without leaving your work.'],
+            ['type' => 'new', 'module' => 'Documents', 'text' => 'Signatures button in the document template editor: insert a ready signature block, either left and right, left and right with one centered below, centered, or right only. Each signer has a label (Prepared by, Approved by), space to sign, the name in bold and the position under it, all centered. The captain block fills in the captain name, signature image and position from Settings, and every part can be edited after inserting. New tag {{ captain_position }}. Document Types, Samples, Snippets also has two new borderless Signatures over line blocks to copy: two columns, and two columns with one centered below.'],
+        ],
+    ],
+    [
         'version' => '3.11',
         'date'    => '2026-12-06',
         'title'   => 'Custom citizen fields, Health and Blotter reports',

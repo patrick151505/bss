@@ -613,11 +613,15 @@ class DocumentRequestController extends Controller
             'document_type_id' => 'required|exists:eb_document_types,id',
             'citizen_id'       => 'required|exists:eb_citizen,id',
             'purpose'          => 'required|string|max:255',
+            'fee_amount'       => 'nullable|numeric|min:0|max:9999999',
         ], [
             'purpose.required' => 'Purpose is required.',
         ]);
 
         $type    = DocumentType::with(['fields', 'template', 'pinnedVersion'])->findOrFail($request->document_type_id);
+        if ($type->is_paid && $type->fee_variable && ! $request->filled('fee_amount')) {
+            return response()->json(['errors' => ['fee_amount' => ['Enter the fee for this request.']]], 422);
+        }
 
         if (!$this->canIssue($request->user(), $type)) {
             return response()->json(['errors' => ['document_type_id' => ['You are not allowed to issue this document type.']]], 422);
@@ -648,6 +652,8 @@ class DocumentRequestController extends Controller
 
         $templateVersionId = $type->document_template_version_id ?? $type->template?->current_version_id;
 
+        $price = $type->pricing($citizen, $request->input('fee_amount'));
+
         // In-memory only — never saved.
         $draft = new DocumentRequest([
             'document_type_id' => $type->id,
@@ -655,8 +661,8 @@ class DocumentRequestController extends Controller
             'care_of_citizen_id' => $careOf?->id,
             'purpose'          => $purpose,
             'custom_fields'    => $customFields,
-            'is_paid'          => $type->is_paid,
-            'fee'              => $type->fee,
+            'is_paid'          => $price['is_paid'],
+            'fee'              => $price['fee'],
             'remarks'          => $request->remarks,
             'template_version_id' => $templateVersionId,
         ]);
@@ -688,8 +694,11 @@ class DocumentRequestController extends Controller
                 'care_of'        => $careOf?->full_name,
                 'document_type'  => $type->name,
                 'purpose'        => $purpose,
-                'is_paid'        => (bool) $type->is_paid,
-                'fee'            => (float) $type->fee,
+                'is_paid'        => (bool) $price['is_paid'],
+                'fee'            => (float) $price['fee'],
+                'base_fee'       => $price['base_fee'] !== null ? (float) $price['base_fee'] : null,
+                'discount_percent' => $price['discount_percent'],
+                'discount_label' => $price['discount_label'],
                 'requires_approval' => (bool) $type->requires_approval,
                 'remarks'        => $request->remarks,
                 'fields'         => collect($type->fields)->map(fn ($f) => [
@@ -708,6 +717,7 @@ class DocumentRequestController extends Controller
                 'document_type_id' => 'required|exists:eb_document_types,id',
                 'citizen_id'       => 'required|exists:eb_citizen,id',
                 'purpose'          => 'required|string|max:255',
+                'fee_amount'       => 'nullable|numeric|min:0|max:9999999',
             ], [
                 'purpose.required' => 'Purpose is required.',
             ]);
@@ -766,6 +776,13 @@ class DocumentRequestController extends Controller
             return back()->withErrors($e->errors())->withInput();
         }
 
+        if ($type->is_paid && $type->fee_variable && ! $request->filled('fee_amount')) {
+            $err = ['fee_amount' => ['Enter the fee for this request.']];
+            return $request->wantsJson() ? response()->json(['errors' => $err], 422) : back()->withErrors($err)->withInput();
+        }
+        // Fee (or the amount typed for a fee that varies), less the person's discount.
+        $price = $type->pricing($citizen, $request->input('fee_amount'));
+
         // Determine the starting status based on the type's approval setting:
         //  • requires approval        → pending (must be approved first)
         //  • no approval, but paid    → ready_for_release (skip approval; staff
@@ -783,8 +800,11 @@ class DocumentRequestController extends Controller
             'body_override'      => ($type->allow_body_edit && $request->filled('body_override'))
                                         ? $request->input('body_override')
                                         : null,
-            'is_paid'            => $type->is_paid,
-            'fee'                => $type->fee,
+            'is_paid'            => $price['is_paid'],
+            'fee'                => $price['fee'],
+            'base_fee'           => $price['base_fee'],
+            'discount_percent'   => $price['discount_percent'],
+            'discount_label'     => $price['discount_label'],
             'fee_paid'           => false,
             'remarks'            => $request->remarks,
             'template_version_id'=> $type->document_template_version_id ?? $type->template?->current_version_id,
@@ -794,8 +814,8 @@ class DocumentRequestController extends Controller
             $attrs['approved_by'] = $request->user()?->id;
             $attrs['approved_at'] = now();
 
-            if (!$type->is_paid) {
-                // Free + no approval → auto-issue.
+            if (!$price['is_paid']) {
+                // Free (or free after discount) + no approval → auto-issue.
                 $attrs['status']      = 'released';
                 $attrs['released_at'] = now();
             } else {
@@ -983,6 +1003,31 @@ class DocumentRequestController extends Controller
         if ($documentRequest->source === 'kiosk') \App\Notifications\KioskDocumentRequested::markHandled($documentRequest->id);
 
         return back()->with('success', 'Request approved.');
+    }
+
+    /**
+     * Change the fee of a request whose document fee varies, before it is released
+     * (e.g. a kiosk request that came in with the usual amount). The discount is worked out again.
+     */
+    public function updateFee(Request $request, DocumentRequest $documentRequest)
+    {
+        $type = $documentRequest->documentType;
+        if (! $type?->is_paid || ! $type->fee_variable || in_array($documentRequest->status, ['released', 'rejected', 'voided'], true)) {
+            return back()->with('error', 'The fee of this request cannot be changed.');
+        }
+        $data = $request->validate(['fee_amount' => 'required|numeric|min:0|max:9999999'], [
+            'fee_amount.required' => 'Enter the fee for this request.',
+        ]);
+
+        $before = $documentRequest->base_fee ?? $documentRequest->fee;
+        $price  = $type->pricing($documentRequest->citizen, $data['fee_amount']);
+        $documentRequest->update($price + ['fee_paid' => false]);
+
+        ActivityLog::record('updated', 'document_request', $documentRequest->id,
+            "Changed the fee of {$documentRequest->doc_number} from ₱" . number_format((float) $before, 2) . ' to ₱' . number_format((float) $price['base_fee'], 2)
+            . ($price['discount_label'] ? " ({$price['discount_label']} {$price['discount_percent']}% off: ₱" . number_format((float) $price['fee'], 2) . ')' : ''));
+
+        return back()->with('success', 'Fee updated.');
     }
 
     public function release(Request $request, DocumentRequest $documentRequest)

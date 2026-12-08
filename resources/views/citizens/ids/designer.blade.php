@@ -43,6 +43,9 @@ $sample = [
 foreach ($citizenCustom as $f) {
     $sample[$f->key] = \App\Support\CitizenCustomFields::sample($f);
 }
+// Raw dates, so the preview can show them in the date style picked below (short or whole month).
+$sample['_dates'] = ['date_issued' => '2026-07-24', 'valid_until' => '2028-07-24', 'bday' => '1998-05-01']
+    + $citizenCustom->where('type', 'date')->mapWithKeys(fn ($f) => [$f->key => '2026-01-15'])->all();
 @endphp
 
 {{-- ── Top bar ─────────────────────────────────────────────────────────── --}}
@@ -202,6 +205,19 @@ foreach ($citizenCustom as $f) {
             </p>
         </div>
         @endforeach
+
+        {{-- ── Date format for every date on the card ───────────────────── --}}
+        <div class="card px-4 py-3 flex flex-wrap items-center gap-3">
+            <label for="date-format" class="text-sm font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-2">
+                <i class="mgc_calendar_line text-primary"></i> Date format
+            </label>
+            <select id="date-format" class="form-select text-sm w-auto" onchange="dateFormatChanged()">
+                @foreach(\App\Models\CitizenIdTemplate::DATE_FORMATS as $key => [$label, $fmt])
+                <option value="{{ $key }}" @selected(($tpl->date_format ?? 'short') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <span class="text-xs text-gray-400">Birthday, date issued, valid until and your added date fields.</span>
+        </div>
 
         {{-- ── Fonts: Google Fonts links ─────────────────────────────────── --}}
         <div class="card">
@@ -366,6 +382,18 @@ foreach ($citizenCustom as $f) {
                         </div>
                     </div>
                     <p class="text-[10px] text-gray-400 mt-1" id="prop-css-hint">Style it in Custom CSS with <code>#id</code> or <code>.class</code>.</p>
+                </div>
+
+                {{-- Date format for this item only (shown when its text has a date tag) --}}
+                <div id="prop-datefmt-wrap" class="hidden">
+                    <label for="prop-datefmt" class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Date format</label>
+                    <select id="prop-datefmt" class="form-select text-xs mt-1 w-full" onchange="applyProp('dateFormat', this.value)">
+                        <option value="">Same as card</option>
+                        @foreach(\App\Models\CitizenIdTemplate::DATE_FORMATS as $key => [$label, $fmt])
+                        <option value="{{ $key }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <p class="text-[10px] text-gray-400 mt-1">For the date in this item only. "Same as card" follows Date format above the card.</p>
                 </div>
 
                 {{-- Print this item only for some citizens (e.g. a "PWD" badge) --}}
@@ -704,12 +732,33 @@ function addSignature() {
 // ── Render ─────────────────────────────────────────────────────────────
 function elById(side, id) { return state[side].els.find(e => e.id === id); }
 
-function fillSample(text) {
+// Dates in the style picked under "Date format": Dec 08, 2026 or December 08, 2026.
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DATE_TAGS = @js(\App\Models\CitizenId::dateTags());
+// Does this item's text have a date tag? (Then its settings show a Date format choice.)
+function hasDateTag(text) {
+    return [...String(text || '').matchAll(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g)]
+        .some(m => { const k = m[1].toLowerCase(); return DATE_TAGS.includes(PLACEHOLDER_ALIASES[k] || k); });
+}
+function formatCardDate(ymd, itemFmt) {
+    const [y, mo, d] = String(ymd).split('-').map(Number);
+    if (!y || !mo || !d) return ymd;
+    const long = (itemFmt || document.getElementById('date-format')?.value) === 'long';
+    const month = long ? MONTHS[mo - 1] : MONTHS[mo - 1].slice(0, 3);
+    return month + ' ' + String(d).padStart(2, '0') + ', ' + y;
+}
+function dateFormatChanged() {
+    markDirty();
+    renderSide('front'); renderSide('back');
+}
+
+function fillSample(text, itemFmt) {
     let out = String(text || '');
     // Same rules as the printed card: capitals/spaces don't matter, aliases work.
     return out.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, k) => {
         k = k.toLowerCase();
         k = PLACEHOLDER_ALIASES[k] || k;
+        if (SAMPLE._dates && SAMPLE._dates[k]) return formatCardDate(SAMPLE._dates[k], itemFmt);
         return Object.prototype.hasOwnProperty.call(SAMPLE, k) ? SAMPLE[k] : m;
     });
 }
@@ -761,7 +810,7 @@ function renderSide(side) {
                 node.style.boxSizing = 'border-box';
             }
             // Advanced mode: render field text as HTML so <b>, class, style show live.
-            node.innerHTML = fillSample(el.text) || '<span style="opacity:.4">(empty)</span>';
+            node.innerHTML = fillSample(el.text, el.dateFormat) || '<span style="opacity:.4">(empty)</span>';
         }
 
         if (selected && selected.side === side && selected.id === el.id) node.classList.add('selected');
@@ -839,6 +888,7 @@ function syncPanel() {
     if (document.activeElement !== clsBox) clsBox.value = el.cssClass || '';
     document.getElementById('prop-showif-wrap').classList.toggle('hidden', isSig);
     document.getElementById('prop-showif').value = el.showIf || '';
+    toggleDateFmtProp(el);
     document.getElementById('prop-css-hint').innerHTML = isSig
         ? 'Style it in Custom CSS with <code>#sig-overlay</code> or <code>.class</code>.'
         : 'Style it in Custom CSS with <code>#id</code> or <code>.class</code>.';
@@ -859,6 +909,12 @@ function syncPanel() {
     document.getElementById('prop-photo-wrap').classList.toggle('hidden', el.kind !== 'photo');
 }
 
+function toggleDateFmtProp(el) {
+    const show = (el.kind === 'text' || el.kind === 'field') && (hasDateTag(el.text) || !!el.dateFormat);
+    document.getElementById('prop-datefmt-wrap').classList.toggle('hidden', !show);
+    document.getElementById('prop-datefmt').value = el.dateFormat || '';
+}
+
 function applyProp(key, val) {
     if (!selected) return;
     const el = elById(selected.side, selected.id);
@@ -872,6 +928,7 @@ function applyProp(key, val) {
     }
 
     el[key] = val;
+    if (key === 'text') toggleDateFmtProp(el);
     if (key === 'fontSize') {
         // Keep the slider and the number box in sync with the applied value.
         document.getElementById('prop-font').value = val;
@@ -1243,6 +1300,7 @@ function saveTemplate() {
             css_shared: cssBox ? cssBox.value : undefined,
             js_shared:  document.getElementById('js-shared')?.value,
             font_links: document.getElementById('font-links').value,
+            date_format: document.getElementById('date-format').value,
         }),
     }).then(r=>r.json()).then(()=> {
         clearDirty();

@@ -22,7 +22,7 @@ class CitizenCustomFields
         'fullname', 'firstname', 'middlename', 'lastname', 'suffix', 'gender', 'civil_status', 'birthday', 'birthplace',
         'age', 'address', 'contact', 'email', 'occupation', 'year_stay', 'qrcode', 'profile_photo', 'profile_photo_link',
         'date_day', 'date_day_th', 'date_month', 'date_year', 'date_full', 'expiry_3months', 'expiry_6months', 'expiry_1year',
-        'brgy_name', 'city', 'province', 'captain', 'captain_signature', 'issued_by', 'or_number', 'doc_number', 'purpose',
+        'brgy_name', 'city', 'province', 'captain', 'captain_position', 'captain_signature', 'issued_by', 'or_number', 'doc_number', 'purpose',
         'remarks', 'care_of', 'care_of_address',
         // Barangay IDs
         'full_name', 'fname', 'lname', 'mname', 'id_no', 'qrcode_value', 'bday', 'bplace', 'since', 'valid_until', 'date_issued',

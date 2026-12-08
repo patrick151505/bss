@@ -11,8 +11,20 @@ class CitizenIdTemplate extends Model
     protected $fillable = [
         'orientation_front', 'bg_front', 'html_front', 'layout_front',
         'orientation_back',  'bg_back',  'html_back',  'layout_back',
-        'css_shared', 'js_shared', 'font_links',
+        'css_shared', 'js_shared', 'font_links', 'date_format',
     ];
+
+    /** Date styles for the card: key => [label, PHP format]. */
+    public const DATE_FORMATS = [
+        'short' => ['Short month: Dec 08, 2026',  'M d, Y'],
+        'long'  => ['Whole month: December 08, 2026', 'F d, Y'],
+    ];
+
+    /** PHP date format for every date on the card (birthday, issued, valid until, added date fields). */
+    public function dateFormat(): string
+    {
+        return self::DATE_FORMATS[$this->date_format ?? 'short'][1] ?? 'M d, Y';
+    }
 
     protected $casts = [
         'layout_front' => 'array',
@@ -154,6 +166,17 @@ class CitizenIdTemplate extends Model
             // and {{placeholders}} all pass through as typed. This is an admin-only
             // designer (can:citizens.edit), so no escaping is applied.
             $content = (string) ($el['text'] ?? '');
+
+            // This item has its own date format: its date tags print as {{tag_short}} / {{tag_long}}.
+            $itemFmt = (string) ($el['dateFormat'] ?? '');
+            if (isset(self::DATE_FORMATS[$itemFmt])) {
+                $dateTags = CitizenId::dateTags();
+                $content = preg_replace_callback('/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/', function ($m) use ($dateTags, $itemFmt) {
+                    $key = strtolower($m[1]);
+                    $key = CitizenId::PLACEHOLDER_ALIASES[$key] ?? $key;
+                    return in_array($key, $dateTags, true) ? '{{' . $key . '_' . $itemFmt . '}}' : $m[0];
+                }, $content);
+            }
 
             $html .= '<div' . $attrs . ' style="' . $style . '">' . $content . '</div>';
         }

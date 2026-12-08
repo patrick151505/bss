@@ -217,11 +217,13 @@
                     <option value="{{ $t->id }}"
                             data-paid="{{ $t->is_paid ? '1' : '0' }}"
                             data-fee="{{ $t->fee }}"
+                            data-variable="{{ $t->is_paid && $t->fee_variable ? '1' : '0' }}"
+                            data-discounts="{{ $t->is_paid ? $t->discountSummary() : '' }}"
                             data-approval="{{ $t->requires_approval ? '1' : '0' }}"
                             data-color="{{ $t->badge_color }}"
                             data-fields="{{ $t->fields->toJson() }}"
                             {{ old('document_type_id', $selectedType?->id) == $t->id ? 'selected' : '' }}>
-                        {{ $t->name }}{{ $t->is_paid ? ' — ₱' . number_format($t->fee, 2) : ' — FREE' }}
+                        {{ $t->name }}{{ $t->is_paid ? ($t->fee_variable ? ' — Fee varies' : ' — ₱' . number_format($t->fee, 2)) : ' — FREE' }}
                     </option>
                     @endforeach
                 </select>
@@ -263,6 +265,16 @@
                         <i class="mgc_wallet_3_line"></i>
                         Fee: <strong id="fee-display"></strong>
                     </p>
+                    <div id="fee-amount-wrap" class="hidden mt-2">
+                        <label class="form-label text-sm mb-1">Fee for this request <span class="text-danger">*</span></label>
+                        <div class="relative max-w-[200px]">
+                            <span class="absolute inset-y-0 start-0 flex items-center ps-3 text-gray-400">₱</span>
+                            <input type="number" name="fee_amount" id="fee-amount" class="form-input ps-7" min="0" step="0.01"
+                                   value="{{ old('fee_amount') }}" placeholder="0.00">
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">The fee for this document is not fixed. Type the amount to charge.</p>
+                    </div>
+                    <p id="fee-discounts" class="hidden text-xs text-gray-600 dark:text-gray-300 mt-1.5"><i class="mgc_coupon_line"></i> Discounts: <span></span>. The discount is applied on the review step.</p>
                     <p class="text-xs text-gray-500 mt-0.5">Official receipt number will be collected upon release.</p>
                 </div>
                 <div id="free-info" class="hidden mt-3 p-3 rounded-lg bg-success/10 border border-success/30">
@@ -1538,7 +1550,7 @@ function renderTypeCards() {
         const approval  = opt.dataset.approval === '1';
         const fee       = parseFloat(opt.dataset.fee || 0);
         const isChecked = opt.value === select.value;
-        const feeLabel  = isPaid ? '₱ ' + fee.toLocaleString('en-PH', { minimumFractionDigits: 2 }) : 'FREE';
+        const feeLabel  = isPaid ? (opt.dataset.variable === '1' ? 'Fee varies' : '₱ ' + fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })) : 'FREE';
         const feeClass  = isPaid ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success';
         // Each type's own color: left stripe + icon always, full outline when selected.
         const color     = /^#[0-9a-f]{6}$/i.test(opt.dataset.color || '') ? opt.dataset.color : '#727cf5';
@@ -1593,7 +1605,7 @@ function showSelectedTypeSummary() {
     const isPaid   = opt.dataset.paid === '1';
     const approval = opt.dataset.approval === '1';
     const fee      = parseFloat(opt.dataset.fee || 0);
-    const feeLabel = isPaid ? '₱ ' + fee.toLocaleString('en-PH', { minimumFractionDigits: 2 }) : 'FREE';
+    const feeLabel = isPaid ? (opt.dataset.variable === '1' ? 'Fee varies' : '₱ ' + fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })) : 'FREE';
     const feeClass = isPaid ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success';
 
     document.getElementById('selected-type-name').textContent = opt.text.split(' — ')[0];
@@ -1640,9 +1652,25 @@ function loadTypeDetails(select) {
     document.getElementById('free-info').classList.toggle('hidden', isPaid || !opt.value);
     document.getElementById('approval-notice').classList.toggle('hidden', !approval);
 
+    const variable = isPaid && opt.dataset.variable === '1';
+    const feeInput = document.getElementById('fee-amount');
+    document.getElementById('fee-amount-wrap').classList.toggle('hidden', !variable);
+    feeInput.disabled = !variable;          // only sent for a fee that varies
+    feeInput.required = variable;
+    if (variable && feeInput.dataset.typeId !== opt.value) {
+        // New type picked: start from its usual fee. The first time, keep an amount kept after a failed save.
+        const keepOld = !feeInput.dataset.typeId && feeInput.value !== '';
+        if (!keepOld) feeInput.value = fee > 0 ? fee.toFixed(2) : '';
+        feeInput.dataset.typeId = opt.value;
+    }
+    const discountsEl = document.getElementById('fee-discounts');
+    discountsEl.classList.toggle('hidden', !(isPaid && opt.dataset.discounts));
+    discountsEl.querySelector('span').textContent = opt.dataset.discounts || '';
+
     if (isPaid) {
-        document.getElementById('fee-display').textContent =
-            '₱ ' + fee.toLocaleString('en-PH', { minimumFractionDigits: 2 });
+        document.getElementById('fee-display').textContent = variable
+            ? 'Not fixed' + (fee > 0 ? ' (usually ₱ ' + fee.toLocaleString('en-PH', { minimumFractionDigits: 2 }) + ')' : '')
+            : '₱ ' + fee.toLocaleString('en-PH', { minimumFractionDigits: 2 });
     }
 
     const section   = document.getElementById('custom-fields-section');
@@ -1987,9 +2015,14 @@ function renderReviewSummary(summary) {
     careOfEl.classList.toggle('hidden', !summary.care_of);
     document.getElementById('review-document-type').textContent = summary.document_type;
     document.getElementById('review-purpose').textContent       = summary.purpose || '—';
-    document.getElementById('review-fee').innerHTML = summary.is_paid
-        ? `<span class="text-warning">₱ ${summary.fee.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span>`
-        : `<span class="text-success">FREE</span>`;
+    const peso = n => '₱ ' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2 });
+    const esc  = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const disc = summary.discount_label
+        ? `<span class="block text-xs text-success">${esc(summary.discount_label)} discount ${summary.discount_percent}%: <s class="text-gray-400">${peso(summary.base_fee)}</s></span>`
+        : '';
+    document.getElementById('review-fee').innerHTML = (summary.is_paid
+        ? `<span class="text-warning">${peso(summary.fee)}</span>`
+        : `<span class="text-success">FREE</span>`) + disc;
     document.getElementById('review-approval').innerHTML = summary.requires_approval
         ? `<span class="text-info">Requires approval</span>`
         : `<span class="text-gray-500">Not required</span>`;

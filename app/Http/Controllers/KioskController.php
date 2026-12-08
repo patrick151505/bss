@@ -111,13 +111,14 @@ class KioskController extends Controller
         [$citizen, $type, $purpose, $customFields] = $ctx;
 
         $versionId = $type->document_template_version_id ?? $type->template?->current_version_id;
+        $price = $type->pricing($citizen);
         $draft = new DocumentRequest([
             'document_type_id'    => $type->id,
             'citizen_id'          => $citizen->id,
             'purpose'             => $purpose,
             'custom_fields'       => $customFields,
-            'is_paid'             => $type->is_paid,
-            'fee'                 => $type->fee,
+            'is_paid'             => $price['is_paid'],
+            'fee'                 => $price['fee'],
             'template_version_id' => $versionId,
         ]);
         $draft->setRelation('documentType', $type);
@@ -159,8 +160,7 @@ class KioskController extends Controller
                 'purpose'             => $purpose,
                 'status'              => 'pending',
                 'custom_fields'       => $customFields,
-                'is_paid'             => $type->is_paid,
-                'fee'                 => $type->fee,
+                ...$type->pricing($citizen),   // usual fee less the person's discount (staff can change a fee that varies)
                 'fee_paid'            => false,
                 'template_version_id' => $type->document_template_version_id ?? $type->template?->current_version_id,
             ]);
@@ -181,8 +181,8 @@ class KioskController extends Controller
         return response()->json([
             'queue_no' => $doc->queue_no,
             'document' => $type->name,
-            'is_paid'  => (bool) $type->is_paid,
-            'fee'      => (float) $type->fee,
+            'is_paid'  => (bool) $doc->is_paid,
+            'fee'      => (float) $doc->fee,
         ]);
     }
 
@@ -458,11 +458,12 @@ class KioskController extends Controller
                 'options' => $f->field_type === 'select' ? array_values((array) $f->field_options) : [],
             ])->values();
 
+        $price = $t->pricing($c);
         return [
             'id'        => $t->id,
             'name'      => $t->name,
-            'is_paid'   => (bool) $t->is_paid,
-            'fee'       => (float) $t->fee,
+            'is_paid'   => (bool) $price['is_paid'],
+            'fee'       => (float) $price['fee'],
             'available' => $reason === null,
             'reason'    => $reason,
             'fields'    => $ask,

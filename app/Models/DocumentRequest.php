@@ -30,6 +30,9 @@ class DocumentRequest extends Model
         'body_override',
         'is_paid',
         'fee',
+        'base_fee',
+        'discount_percent',
+        'discount_label',
         'fee_paid',
         'amount_paid',
         'or_number',
@@ -49,6 +52,7 @@ class DocumentRequest extends Model
         'is_paid'       => 'boolean',
         'fee_paid'      => 'boolean',
         'fee'           => 'decimal:2',
+        'base_fee'      => 'decimal:2',
         'amount_paid'   => 'decimal:2',
         'approved_at'   => 'datetime',
         'released_at'   => 'datetime',
@@ -308,6 +312,7 @@ class DocumentRequest extends Model
             'city'         => $settings->municipality ?? '',
             'province'     => $settings->province ?? '',
             'captain'      => $settings->captain_name ?? '',
+            'captain_position' => $settings->captain_position ?: 'Punong Barangay',
             'captain_signature' => $settings->captain_signature
                                 ? '<img src="' . asset('storage/' . str_replace('public/', '', $settings->captain_signature)) . '" style="max-height:60px;" alt="Signature">'
                                 : '',

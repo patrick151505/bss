@@ -31,7 +31,9 @@ class CitizenIdTemplateController extends Controller
     public function previewData(Citizen $citizen)
     {
         $citizen->loadMissing('addressZone');
-        return response()->json(CitizenId::placeholderValues($citizen));
+        $tpl = CitizenIdTemplate::first();
+        return response()->json(CitizenId::placeholderValues($citizen, null, null, $tpl?->dateFormat() ?? 'M d, Y')
+            + ['_dates' => CitizenId::rawDates($citizen)]);
     }
 
     public function save(Request $request)
@@ -44,6 +46,7 @@ class CitizenIdTemplateController extends Controller
             'css_shared'        => 'nullable|string',
             'js_shared'         => 'nullable|string',
             'font_links'        => 'nullable|string|max:5000',
+            'date_format'       => 'nullable|in:' . implode(',', array_keys(CitizenIdTemplate::DATE_FORMATS)),
         ]);
 
         $layoutFront = $request->input('layout_front', []);
@@ -64,6 +67,10 @@ class CitizenIdTemplateController extends Controller
         if ($request->has('font_links')) {
             $tpl->font_links = implode("
 ", CitizenIdTemplate::parseFontLinks($request->input('font_links'))) ?: null;
+        }
+
+        if ($request->filled('date_format')) {
+            $tpl->date_format = $request->input('date_format');
         }
 
         // Advanced custom CSS/JS is Super-Admin only (it runs unfiltered on print).

@@ -55,7 +55,8 @@ class CitizenId extends Model
     public static function placeholderValues(
         Citizen $c,
         ?\Carbon\Carbon $dateIssued = null,
-        ?\Carbon\Carbon $validUntil = null
+        ?\Carbon\Carbon $validUntil = null,
+        string $dateFormat = 'M d, Y'
     ): array {
         $setting = Setting::instance();
 
@@ -89,14 +90,14 @@ class CitizenId extends Model
             'suffix'          => $suffix,
             'id_no'           => $setting->formatCitizenId($c->id),
             'qrcode_value'    => $qrValue,
-            'bday'            => $c->bday?->format('M d, Y') ?? '—',
+            'bday'            => $c->bday?->format($dateFormat) ?? '—',
             'bplace'          => $c->bplace ?: '—',
             'gender'          => $c->gender === null ? '—' : ((int) $c->gender === 1 ? 'Male' : 'Female'),
             'address'         => $c->full_address ?: '—',
             'contact'         => $c->contact ?? '—',
             'since'           => $c->year_stay?->format('Y') ?? '—',
-            'valid_until'     => ($validUntil ?? now()->addYears(2))->format('M d, Y'),
-            'date_issued'     => ($dateIssued ?? now())->format('F d, Y'),
+            'valid_until'     => ($validUntil ?? now()->addYears(2))->format($dateFormat),
+            'date_issued'     => ($dateIssued ?? now())->format($dateFormat),
             'precinct_no'     => $c->pricinct_no ?: '—',   // note: column typo `pricinct_no`
             'brgy_name'       => $setting->barangay_name ?? 'BARANGAY',
             'municipality'    => $setting->municipality ?? '',
@@ -115,7 +116,49 @@ class CitizenId extends Model
             'qr_url'          => \App\Support\Qr::svgDataUri($qrValue, 200),
         ]
         // Fields the barangay added to citizens (Settings → Citizen Fields).
-        + \App\Support\CitizenCustomFields::placeholders($c, 'M d, Y');
+        + \App\Support\CitizenCustomFields::placeholders($c, $dateFormat)
+        // Each date also as {{tag_short}} / {{tag_long}}, for items set to their own date format in the designer.
+        + self::dateVariants(self::rawDates($c, $dateIssued, $validUntil));
+    }
+
+    /** Tags on the card that hold a date (built-in ones and date fields added in Citizen Fields). */
+    public static function dateTags(): array
+    {
+        return array_merge(['bday', 'valid_until', 'date_issued'],
+            \App\Support\CitizenCustomFields::all()->where('type', 'date')->pluck('key')->all());
+    }
+
+    /** tag_short => "Dec 08, 2026", tag_long => "December 08, 2026" for every date tag ("—" when blank). */
+    private static function dateVariants(array $raw): array
+    {
+        $out = [];
+        foreach (self::dateTags() as $tag) {
+            $d = isset($raw[$tag]) ? \Carbon\Carbon::parse($raw[$tag]) : null;
+            foreach (CitizenIdTemplate::DATE_FORMATS as $key => [, $fmt]) {
+                $out["{$tag}_{$key}"] = $d ? $d->format($fmt) : '—';
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The dates on the card as Y-m-d, so the designer can show them in the style picked there
+     * before it is saved: tag => date.
+     */
+    public static function rawDates(Citizen $c, ?\Carbon\Carbon $dateIssued = null, ?\Carbon\Carbon $validUntil = null): array
+    {
+        $out = [
+            'bday'        => $c->bday?->toDateString(),
+            'valid_until' => ($validUntil ?? now()->addYears(2))->toDateString(),
+            'date_issued' => ($dateIssued ?? now())->toDateString(),
+        ];
+        $vals = $c->custom_fields ?? [];
+        foreach (\App\Support\CitizenCustomFields::all() as $f) {
+            if ($f->type === 'date' && ! empty($vals[$f->key])) {
+                $out[$f->key] = rescue(fn () => \Carbon\Carbon::parse($vals[$f->key])->toDateString(), null, false);
+            }
+        }
+        return array_filter($out);
     }
 
     protected static function booted(): void

@@ -173,10 +173,17 @@ html[data-mode="dark"] .note-toolbar .note-color-select-btn { border-color: #3f4
             <p class="text-sm text-gray-400">Configure the template, fields, and fee settings.</p>
         </div>
     </div>
-    <button type="button" onclick="openPrintPreview()"
-            class="btn border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 flex items-center gap-1.5 shrink-0">
-        <i class="mgc_print_line"></i> Print Preview
-    </button>
+    <div class="flex items-center gap-2 shrink-0">
+        <a href="{{ route('documents.types.samples') }}" target="_blank" rel="noopener"
+           class="btn border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 flex items-center gap-1.5"
+           title="Opens in a new tab, so your work here stays as it is. Copy a sample there, then paste it in the certificate.">
+            <i class="mgc_copy_line"></i> Template Samples <i class="mgc_external_link_line text-xs"></i>
+        </a>
+        <button type="button" onclick="openPrintPreview()"
+                class="btn border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 flex items-center gap-1.5">
+            <i class="mgc_print_line"></i> Print Preview
+        </button>
+    </div>
 </div>
 
 <form action="{{ $type->exists ? route('documents.types.update', $type) : route('documents.types.store') }}"
@@ -328,12 +335,85 @@ html[data-mode="dark"] .note-toolbar .note-color-select-btn { border-color: #3f4
                            onchange="toggleFee(this)">
                     <label for="is_paid" class="text-sm text-gray-600 dark:text-gray-300 font-medium">This document has a fee</label>
                 </div>
-                <div id="fee-field" class="{{ old('is_paid', $type->is_paid ?? false) ? '' : 'hidden' }}">
-                    <label class="form-label text-sm">Fee Amount (₱) <span class="text-danger">*</span></label>
-                    <input type="number" name="fee" id="fee" class="form-input"
-                           value="{{ old('fee', $type->fee ?? '') }}"
-                           placeholder="0.00" min="0" step="0.01">
-                    <p class="text-xs text-gray-400 mt-1">Official receipt number will be required upon release.</p>
+                @php
+                    $discountRows = old('discounts', $type->discounts ?? []);
+                    $discountTags = \App\Models\Tag::orderBy('name')->get(['id', 'name']);
+                @endphp
+                <div id="fee-field" class="space-y-4 {{ old('is_paid', $type->is_paid ?? false) ? '' : 'hidden' }}">
+                    <div>
+                        <label class="form-label text-sm"><span id="fee-label">{{ old('fee_variable', $type->fee_variable ?? false) ? 'Usual Fee (₱)' : 'Fee Amount (₱)' }}</span> <span class="text-danger">*</span></label>
+                        <input type="number" name="fee" id="fee" class="form-input"
+                               value="{{ old('fee', $type->fee ?? '') }}"
+                               placeholder="0.00" min="0" step="0.01">
+                        <p class="text-xs text-gray-400 mt-1">Official receipt number will be required upon release.</p>
+                    </div>
+
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" name="fee_variable" id="fee_variable" value="1" class="form-checkbox mt-0.5"
+                               onchange="document.getElementById('fee-label').textContent = this.checked ? 'Usual Fee (₱)' : 'Fee Amount (₱)'"
+                               @checked(old('fee_variable', $type->fee_variable ?? false))>
+                        <span class="text-sm text-gray-600 dark:text-gray-300">
+                            <span class="font-medium">The fee is not fixed</span>
+                            <span class="block text-xs text-gray-400">Staff type the amount on each request (the amount above is filled in as a start). A kiosk request comes in with the usual fee and can be changed before release.</span>
+                        </span>
+                    </label>
+
+                    {{-- Discounts --}}
+                    <div class="pt-3 border-t border-gray-100 dark:border-gray-700">
+                        <div class="flex items-center justify-between mb-1">
+                            <p class="text-sm font-medium text-gray-700 dark:text-gray-200">Discounts</p>
+                            <button type="button" onclick="addDiscountRow()" class="btn btn-sm bg-primary/10 text-primary"><i class="mgc_add_line"></i> Add</button>
+                        </div>
+                        <p class="text-xs text-gray-400 mb-2">Applied automatically when the person is in the group or has the tag. If more than one applies, the biggest discount is used. <b>100%</b> makes it free.</p>
+                        <div id="discount-rows" class="space-y-2">
+                            @foreach($discountRows as $i => $d)
+                            <div class="discount-row flex items-center gap-2">
+                                <select name="discounts[{{ $i }}][who]" class="form-select flex-1 text-sm">
+                                    <option value="">— Who —</option>
+                                    @foreach(\App\Models\DocumentType::DISCOUNT_GROUPS as $k => $label)
+                                    <option value="{{ $k }}" @selected(($d['who'] ?? '') === $k)>{{ $label }}</option>
+                                    @endforeach
+                                    @if($discountTags->isNotEmpty())
+                                    <optgroup label="Tags">
+                                        @foreach($discountTags as $tg)
+                                        <option value="tag:{{ $tg->id }}" @selected(($d['who'] ?? '') === 'tag:' . $tg->id)>{{ $tg->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                    @endif
+                                </select>
+                                <div class="relative w-24 shrink-0">
+                                    <input type="number" name="discounts[{{ $i }}][percent]" value="{{ $d['percent'] ?? '' }}" min="1" max="100" step="1"
+                                           class="form-input text-sm pe-7" placeholder="20">
+                                    <span class="absolute inset-y-0 end-0 flex items-center pe-2.5 text-gray-400 text-sm">%</span>
+                                </div>
+                                <button type="button" onclick="this.closest('.discount-row').remove()" class="text-gray-400 hover:text-danger shrink-0" title="Remove"><i class="mgc_delete_2_line text-lg"></i></button>
+                            </div>
+                            @endforeach
+                        </div>
+                        <p id="discount-empty" class="text-xs text-gray-400 italic {{ $discountRows ? 'hidden' : '' }}">No discounts. Everyone pays the full fee.</p>
+                        <template id="discount-row-tpl">
+                            <div class="discount-row flex items-center gap-2">
+                                <select name="discounts[__i__][who]" class="form-select flex-1 text-sm">
+                                    <option value="">— Who —</option>
+                                    @foreach(\App\Models\DocumentType::DISCOUNT_GROUPS as $k => $label)
+                                    <option value="{{ $k }}">{{ $label }}</option>
+                                    @endforeach
+                                    @if($discountTags->isNotEmpty())
+                                    <optgroup label="Tags">
+                                        @foreach($discountTags as $tg)
+                                        <option value="tag:{{ $tg->id }}">{{ $tg->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                    @endif
+                                </select>
+                                <div class="relative w-24 shrink-0">
+                                    <input type="number" name="discounts[__i__][percent]" min="1" max="100" step="1" class="form-input text-sm pe-7" placeholder="20">
+                                    <span class="absolute inset-y-0 end-0 flex items-center pe-2.5 text-gray-400 text-sm">%</span>
+                                </div>
+                                <button type="button" onclick="this.closest('.discount-row').remove()" class="text-gray-400 hover:text-danger shrink-0" title="Remove"><i class="mgc_delete_2_line text-lg"></i></button>
+                            </div>
+                        </template>
+                    </div>
                 </div>
                 <div id="fee-free-label" class="{{ old('is_paid', $type->is_paid ?? false) ? 'hidden' : '' }}">
                     <div class="flex items-center gap-2 text-success text-sm font-medium">
@@ -442,6 +522,7 @@ html[data-mode="dark"] .note-toolbar .note-color-select-btn { border-color: #3f4
                                 'city'        => 'City/Municipality',
                                 'province'    => 'Province',
                                 'captain'     => 'Barangay Captain',
+                                'captain_position' => "Captain's position (Settings)",
                                 'issued_by'   => 'Issued By (current user)',
                                 'or_number'   => 'O.R. Number',
                                 'doc_number'  => 'Document Control No.',
@@ -1170,6 +1251,13 @@ function toggleOptions(select) {
     wrap.classList.toggle('hidden', select.value !== 'select');
 }
 
+let discountSeq = 1000;
+function addDiscountRow() {
+    const html = document.getElementById('discount-row-tpl').innerHTML.replaceAll('__i__', discountSeq++);
+    document.getElementById('discount-rows').insertAdjacentHTML('beforeend', html);
+    document.getElementById('discount-empty').classList.add('hidden');
+}
+
 function toggleFee(cb) {
     document.getElementById('fee-field').classList.toggle('hidden', !cb.checked);
     document.getElementById('fee-free-label').classList.toggle('hidden', cb.checked);
@@ -1372,6 +1460,59 @@ function refreshCustomTags() {
     ).join('');
 }
 
+// ── Signature layouts (toolbar "Signatures" button) ─────────────────────
+// Each signer: label, signature space (or the captain's signature image), NAME, position — all centered.
+function signerHtml(label, name, position, signature) {
+    return `<p style="text-align:center;margin:0;">${label}</p>`
+         + `<p style="text-align:center;margin:0;min-height:48px;height:48px;">${signature || '<br>'}</p>`
+         + `<p style="text-align:center;margin:0;"><strong><u>${name}</u></strong></p>`
+         + `<p style="text-align:center;margin:0;">${position}</p>`;
+}
+const SIGNATURE_LAYOUTS = {
+    'Left and right': () =>
+        `<table class="no-border" style="width:100%;margin-top:32px;"><tbody><tr>`
+        + `<td style="width:50%;vertical-align:bottom;">${signerHtml('Prepared by:', '@{{ issued_by }}', 'Barangay Secretary')}</td>`
+        + `<td style="width:50%;vertical-align:bottom;">${signerHtml('Approved by:', '@{{ captain }}', '@{{ captain_position }}', '@{{ captain_signature [150] }}')}</td>`
+        + `</tr></tbody></table><p><br></p>`,
+    'Left and right, one centered below': () =>
+        `<table class="no-border" style="width:100%;margin-top:32px;"><tbody><tr>`
+        + `<td style="width:50%;vertical-align:bottom;">${signerHtml('Prepared by:', '@{{ issued_by }}', 'Barangay Secretary')}</td>`
+        + `<td style="width:50%;vertical-align:bottom;">${signerHtml('Certified by:', 'NAME', 'Barangay Kagawad')}</td>`
+        + `</tr><tr><td colspan="2" style="padding-top:24px;">${signerHtml('Approved by:', '@{{ captain }}', '@{{ captain_position }}', '@{{ captain_signature [150] }}')}</td>`
+        + `</tr></tbody></table><p><br></p>`,
+    'Centered': () =>
+        `<table class="no-border" style="width:100%;margin-top:32px;"><tbody><tr>`
+        + `<td style="width:25%;"></td><td style="width:50%;">${signerHtml('Approved by:', '@{{ captain }}', '@{{ captain_position }}', '@{{ captain_signature [150] }}')}</td><td style="width:25%;"></td>`
+        + `</tr></tbody></table><p><br></p>`,
+    'Right only': () =>
+        `<table class="no-border" style="width:100%;margin-top:32px;"><tbody><tr>`
+        + `<td style="width:50%;"></td><td style="width:50%;">${signerHtml('', '@{{ captain }}', '@{{ captain_position }}', '@{{ captain_signature [150] }}')}</td>`
+        + `</tr></tbody></table><p><br></p>`,
+};
+function signatureButton(context) {
+    const ui = $.summernote.ui;
+    return ui.buttonGroup([
+        ui.button({
+            className: 'dropdown-toggle',
+            contents: '<i class="mgc_signature_line"></i> Signatures <span class="note-icon-caret"></span>',
+            tooltip: 'Insert a signature block (left / right / centered)',
+            data: { toggle: 'dropdown' },
+        }),
+        ui.dropdown({
+            className: 'dropdown-style',
+            items: Object.keys(SIGNATURE_LAYOUTS),
+            click: function (e) {
+                e.preventDefault();
+                const key = $(e.target).closest('[data-value]').data('value');
+                if (!SIGNATURE_LAYOUTS[key]) return;
+                context.invoke('editor.restoreRange');
+                context.invoke('editor.focus');
+                context.invoke('editor.pasteHTML', SIGNATURE_LAYOUTS[key]());
+            },
+        }),
+    ]).render();
+}
+
 // ── Summernote init ───────────────────────────────────────────────────
 function initSummernote(jq) {
     $sn = jq; // expose to copyTag
@@ -1390,9 +1531,10 @@ function initSummernote(jq) {
             ['color',   ['color']],
             ['para',    ['ul', 'ol', 'paragraph']],
             ['table',   ['table']],
-            ['insert',  ['link', 'picture', 'hr']],
+            ['insert',  ['link', 'picture', 'hr', 'signatures']],
             ['view',    ['fullscreen', 'codeview', 'undo', 'redo']],
         ],
+        buttons: { signatures: signatureButton },
         fontSizes: ['7','8','9','10','11','12','13','14','16','18','20','22','24','26','28','32','36','40','48','56','64','72'],
         fontNames: ['Times New Roman', 'Arial', 'Calibri', 'Verdana', 'Georgia', 'Courier New'],
         styleTags: ['p', 'h1', 'h2', 'h3', 'h4'],
