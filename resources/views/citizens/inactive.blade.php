@@ -77,7 +77,7 @@
                             <div>
                                 <p class="text-sm font-medium text-gray-800 dark:text-gray-200">
                                     {{ $citizen->lname }}, {{ $citizen->fname }}
-                                    @if($citizen->mname) {{ substr($citizen->mname, 0, 1) }}. @endif
+                                    @if($citizen->mname) {{ mb_substr($citizen->mname, 0, 1) }}. @endif
                                 </p>
                                 <p class="text-xs font-mono text-gray-400">
                                     {{ \App\Models\Setting::instance()->formatCitizenId($citizen->id) }}

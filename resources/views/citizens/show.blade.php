@@ -163,9 +163,9 @@
                     <div>
                         <p class="text-xs text-gray-400 uppercase font-medium mb-0.5">Blk / Lot / Phase</p>
                         <p class="text-sm font-medium text-gray-800 dark:text-gray-200">
-                            {{ $citizen->blk ? 'Blk '.$citizen->blk : '' }}
-                            {{ $citizen->lot ? ' Lot '.$citizen->lot : '' }}
-                            {{ $citizen->phase ? ' Phase '.$citizen->phase : '' }}
+                            {{ \App\Models\Address::partText('blk', $citizen->blk) }}
+                            {{ \App\Models\Address::partText('lot', $citizen->lot) }}
+                            {{ \App\Models\Address::phaseText($citizen->phase, 'Phase') }}
                         </p>
                     </div>
                     @else
@@ -1069,7 +1069,7 @@
                 <div>
                     <h5 class="text-base font-semibold text-gray-800 dark:text-gray-200">
                         {{ $citizen->lname }}, {{ $citizen->fname }}
-                        @if($citizen->mname) {{ substr($citizen->mname, 0, 1) }}. @endif
+                        @if($citizen->mname) {{ mb_substr($citizen->mname, 0, 1) }}. @endif
                         @if($citizen->suffix) {{ $citizen->suffix }} @endif
                     </h5>
                     <p class="text-xs text-gray-400 mt-0.5">{{ $idFormat }}</p>

@@ -107,7 +107,7 @@
                 <div class="min-w-0 w-full">
                     <button type="button" class="quick-view block w-full text-sm font-semibold text-gray-800 dark:text-gray-100 truncate hover:text-primary hover:underline" data-id="{{ $citizen->id }}" title="Quick view — {{ $citizen->lname }}, {{ $citizen->fname }}">
                         {{ $citizen->lname }}, {{ $citizen->fname }}
-                        @if($citizen->mname) {{ substr($citizen->mname, 0, 1) }}. @endif
+                        @if($citizen->mname) {{ mb_substr($citizen->mname, 0, 1) }}. @endif
                         @if($citizen->suffix) <span class="text-gray-400">{{ $citizen->suffix }}</span> @endif
                     </button>
                     <p class="text-xs font-mono text-gray-400">{{ $idSetting->formatCitizenId($citizen->id) }}</p>
@@ -201,7 +201,7 @@
         <div class="min-w-0 flex-1">
             <button type="button" class="quick-view block max-w-full text-start text-sm font-semibold text-gray-800 dark:text-gray-100 truncate hover:text-primary" data-id="{{ $citizen->id }}">
                 {{ $citizen->lname }}, {{ $citizen->fname }}
-                @if($citizen->mname) {{ substr($citizen->mname, 0, 1) }}. @endif
+                @if($citizen->mname) {{ mb_substr($citizen->mname, 0, 1) }}. @endif
                 @if($citizen->suffix) <span class="text-gray-400">{{ $citizen->suffix }}</span> @endif
             </button>
             <p class="text-xs font-mono text-gray-400">{{ $idSetting->formatCitizenId($citizen->id) }}</p>
@@ -363,7 +363,7 @@
                                 <div>
                                     <button type="button" class="quick-view text-start text-sm font-medium text-gray-800 dark:text-gray-200 hover:text-primary hover:underline" data-id="{{ $citizen->id }}" title="Quick view">
                                         {{ $citizen->lname }}, {{ $citizen->fname }}
-                                        @if($citizen->mname) {{ substr($citizen->mname, 0, 1) }}. @endif
+                                        @if($citizen->mname) {{ mb_substr($citizen->mname, 0, 1) }}. @endif
                                         @if($citizen->suffix) <span class="text-gray-400">{{ $citizen->suffix }}</span> @endif
                                     </button>
                                     @if($citizen->activeHold)
@@ -408,9 +408,9 @@
                                 <span>{{ $citizen->addressZone->description }}</span>
                                 @if($citizen->addressZone->is_subd && ($citizen->blk || $citizen->lot))
                                     <span class="text-xs text-gray-400 block">
-                                        @if($citizen->blk) Blk {{ $citizen->blk }} @endif
-                                        @if($citizen->lot) Lot {{ $citizen->lot }} @endif
-                                        @if($citizen->phase) Ph {{ $citizen->phase }} @endif
+                                        {{ \App\Models\Address::partText('blk', $citizen->blk) }}
+                                        {{ \App\Models\Address::partText('lot', $citizen->lot) }}
+                                        {{ \App\Models\Address::phaseText($citizen->phase) }}
                                     </span>
                                 @endif
                                 @if($citizen->street)

@@ -60,7 +60,7 @@ class PublicRegistrationController extends Controller
             'bday.before'          => 'Birthday must be a past date.',
             'pricinct_no.required' => 'Precinct No. is required for registered voters.',
             'consent.accepted'     => 'Please agree to the data privacy notice.',
-        ] + $this->proofMessages());
+        ] + $this->proofMessages() + Address::subFieldMessages());
 
         // Same person already waiting for review → don't create a second entry.
         $already = CitizenRegistration::where('status', 'pending')
@@ -185,9 +185,6 @@ class PublicRegistrationController extends Controller
             'address'          => 'required|exists:eb_address,id',
             'no'               => 'nullable|string|max:50',
             'street'           => 'nullable|string|max:250',
-            'blk'              => 'nullable|numeric|min:1|max:9999',
-            'lot'              => 'nullable|numeric|min:1|max:9999',
-            'phase'            => 'nullable|numeric|min:1|max:99',
             'complete_address' => 'nullable|string|max:500',
             'year_stay'        => 'required|date_format:Y-m',
             'owner_status'     => 'required|in:0,1',
@@ -222,16 +219,11 @@ class PublicRegistrationController extends Controller
             }
         }];
 
-        // Zone-specific required parts (same rule as the staff citizen form).
+        // Blk / Lot / Phase: required and numbers-only or letters, as set on the zone (same as the staff form).
         $zone = Address::find($request->address);
-        if ($zone && $zone->rules_required) {
-            foreach (array_filter(array_map('trim', explode(',', $zone->rules_required))) as $field) {
-                $rules[$field] = match ($field) {
-                    'street' => 'required|string|max:250',
-                    'phase'  => 'required|numeric|min:1|max:99',
-                    default  => 'required|numeric|min:1|max:9999',
-                };
-            }
+        $rules = array_merge($rules, Address::subFieldRules($zone));
+        if ($zone && in_array('street', $zone->requiredFields(), true)) {
+            $rules['street'] = 'required|string|max:250';
         }
 
         return $rules;

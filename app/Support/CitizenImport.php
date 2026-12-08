@@ -41,9 +41,9 @@ class CitizenImport
         'address'          => ['Zone / Area', ['zone', 'purok', 'area', 'sitio', 'zone area'], 'The zone name exactly as in Settings → Addresses'],
         'no'               => ['House No',    ['house number', 'no', 'house no'], ''],
         'street'           => ['Street',      ['street name'], ''],
-        'blk'              => ['Block',       ['blk'], 'Number only'],
-        'lot'              => ['Lot',         ['lot no'], 'Number only'],
-        'phase'            => ['Phase',       ['phase no'], 'Number only'],
+        'blk'              => ['Block',       ['blk'], 'Number only, unless the zone allows letters (e.g. 4A)'],
+        'lot'              => ['Lot',         ['lot no'], 'Number only, unless the zone allows letters (e.g. 12-B)'],
+        'phase'            => ['Phase',       ['phase no'], 'Number only, unless the zone allows letters (e.g. 2B)'],
         'year_stay'        => ['Year of Stay', ['resident since', 'year of residency', 'residing since'], 'Year they started living here, e.g. 2015 (or 2015-06)'],
         'owner_status'     => ['Owner Status', ['house owner status', 'ownership'], 'Owner or Renter (blank = Owner)'],
         'house_owner_name' => ['House Owner', ['house owner name', 'owner name'], 'Only for renters: name of the house owner'],
@@ -435,22 +435,17 @@ class CitizenImport
             'note'             => 'nullable|max:1000',
             'no'               => 'nullable|max:50',
             'street'           => 'nullable|max:250',
-            'blk'              => 'nullable|numeric|min:1|max:9999',
-            'lot'              => 'nullable|numeric|min:1|max:9999',
-            'phase'            => 'nullable|numeric|min:1|max:99',
         ];
         if ($d['voters']) {
             $rules['pricinct_no'] = 'required|min:5|max:6';
         }
 
-        // The zone's own required address parts (e.g. block and lot in a subdivision).
+        // The zone's own address parts: required ones (e.g. block and lot in a subdivision),
+        // and numbers only or letters too (Settings → Zones).
         $zone = $this->zonesById[$d['address'] ?? 0] ?? null;
-        foreach (array_filter(array_map('trim', explode(',', (string) $zone?->rules_required))) as $field) {
-            $rules[$field] = match ($field) {
-                'street' => 'required|max:250',
-                'phase'  => 'required|numeric|min:1|max:99',
-                default  => 'required|numeric|min:1|max:9999',
-            };
+        $rules = array_merge($rules, \App\Models\Address::subFieldRules($zone instanceof \App\Models\Address ? $zone : null));
+        if ($zone && in_array('street', array_map('trim', explode(',', (string) $zone->rules_required)), true)) {
+            $rules['street'] = 'required|max:250';
         }
 
         $rules = CitizenFieldRules::apply($rules);
@@ -471,7 +466,7 @@ class CitizenImport
             'phase.required'       => 'Phase is needed for this zone.',
             'street.required'      => 'Street is needed for this zone.',
             'numeric'              => ':attribute must be a number.',
-        ];
+        ] + Address::subFieldMessages();
     }
 
     private function attributes(): array

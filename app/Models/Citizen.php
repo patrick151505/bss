@@ -106,9 +106,6 @@ class Citizen extends Model
         'is_verify'         => 'integer',
         'is_download'       => 'integer',
         'owner_status'      => 'integer',
-        'blk'               => 'integer',
-        'lot'               => 'integer',
-        'phase'             => 'integer',
         'familyId'          => 'integer',
         'isHead'            => 'integer',
         'relationId'        => 'integer',
@@ -364,6 +361,13 @@ class Citizen extends Model
         static::addGlobalScope(\App\Support\ZoneAccess::SCOPE, \App\Support\ZoneAccess::byZoneColumn('address'));
 
         static::saving(function (self $citizen) {
+            // Names in one style everywhere (screens, exports, documents): "Juan Dela Cruz".
+            foreach (['fname', 'mname', 'lname', 'suffix'] as $f) {
+                if ($citizen->isDirty($f) && is_string($citizen->{$f})) {
+                    $citizen->{$f} = \App\Support\NameCase::format($citizen->{$f});
+                }
+            }
+
             // "Since birth": Month / Year of Stay follows the birthday.
             if ($citizen->stay_since_birth && $citizen->bday) {
                 $citizen->year_stay = $citizen->bday->copy()->startOfMonth();
@@ -500,9 +504,9 @@ class Citizen extends Model
 
         if ($zone) {
             if ($zone->is_subd == 1) {
-                if ($this->blk)    $parts[] = 'Blk ' . $this->blk;
-                if ($this->lot)    $parts[] = 'Lot ' . $this->lot;
-                if ($this->phase)  $parts[] = 'Ph '  . $this->phase;
+                if ($this->blk)    $parts[] = Address::partText('blk', $this->blk);
+                if ($this->lot)    $parts[] = Address::partText('lot', $this->lot);
+                if ($this->phase)  $parts[] = Address::phaseText($this->phase);
                 if ($this->street) $parts[] = $this->street;
             } elseif ($zone->is_subd == 2) {
                 if ($this->complete_address) $parts[] = $this->complete_address;

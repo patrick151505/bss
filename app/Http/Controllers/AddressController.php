@@ -20,6 +20,9 @@ class AddressController extends Controller
         $request->validate([
             'description' => 'required|string|max:250|unique:eb_address,description',
             'is_subd'     => 'required|in:0,1,2',
+            'type_blk'    => 'nullable|in:number,text',
+            'type_lot'    => 'nullable|in:number,text',
+            'type_phase'  => 'nullable|in:number,text',
         ]);
 
         $rules = $this->buildRules($request);
@@ -28,6 +31,7 @@ class AddressController extends Controller
             'description'    => strtoupper(trim($request->description)),
             'is_subd'        => $request->is_subd,
             'rules_required' => $rules,
+            'field_types'    => $this->buildFieldTypes($request),
         ]);
 
         return back()->with('success', 'Zone/Address added successfully.');
@@ -38,6 +42,9 @@ class AddressController extends Controller
         $request->validate([
             'description' => 'required|string|max:250|unique:eb_address,description,' . $address->id,
             'is_subd'     => 'required|in:0,1,2',
+            'type_blk'    => 'nullable|in:number,text',
+            'type_lot'    => 'nullable|in:number,text',
+            'type_phase'  => 'nullable|in:number,text',
         ]);
 
         $rules = $this->buildRules($request);
@@ -46,6 +53,7 @@ class AddressController extends Controller
             'description'    => strtoupper(trim($request->description)),
             'is_subd'        => $request->is_subd,
             'rules_required' => $rules,
+            'field_types'    => $this->buildFieldTypes($request),
         ]);
 
         return back()->with('success', 'Zone/Address updated.');
@@ -86,6 +94,19 @@ class AddressController extends Controller
         ActivityLog::record('updated', 'Address', null, 'Sorted the zones A to Z');
 
         return back()->with('success', 'Zones sorted A to Z.');
+    }
+
+    /** Numbers only or letters too, per subdivision part. Null = all numbers (non-subdivisions too). */
+    private function buildFieldTypes(Request $request): ?array
+    {
+        if ((int) $request->is_subd !== 1) {
+            return null;
+        }
+        $types = [];
+        foreach (array_keys(Address::SUB_FIELDS) as $f) {
+            $types[$f] = $request->input("type_$f") === 'text' ? 'text' : 'number';
+        }
+        return in_array('text', $types, true) ? $types : null;
     }
 
     private function buildRules(Request $request): string

@@ -12,11 +12,11 @@
     // QR generated locally (no internet) as an inline SVG data URI.
     $qrUrl    = \App\Support\Qr::svgDataUri($qrValue, 200);
 
-    $lname   = strtoupper($c?->lname ?? '');
+    $lname   = mb_strtoupper($c?->lname ?? '');
     $fname   = $c?->fname ?? '';
     $mname   = $c?->mname ?? '';
     $suffix  = $c?->suffix ?? '';
-    $midInit = $mname ? strtoupper(substr($mname, 0, 1)) . '.' : '';
+    $midInit = $mname ? mb_strtoupper(mb_substr($mname, 0, 1)) . '.' : '';
     $fullName       = trim(implode(' ', array_filter([$fname, $midInit, $lname, $suffix])));
     $fullNameFormal = trim(($lname ? $lname . ',' : '') . ' ' . trim(implode(' ', array_filter([$fname, $midInit, $suffix]))));
 
@@ -502,7 +502,7 @@ body {
         {{-- Header --}}
         <div style="position:absolute;top:0;left:0;right:0;z-index:1;text-align:center;padding:5px 0 2px;">
             <div style="font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;line-height:1.15;">
-                {{ strtoupper($brgyName) }} RESIDENT
+                {{ mb_strtoupper($brgyName) }} RESIDENT
             </div>
             @if($municity || $province)
             <div style="font-size:7.5px;text-transform:uppercase;opacity:.75;">
@@ -526,16 +526,16 @@ body {
             <table style="border-collapse:collapse;font-size:8.5px;text-transform:uppercase;line-height:1.3;width:100%;">
                 <tr>
                     <td colspan="2" style="font-size:12px;font-weight:bold;padding-bottom:3px;word-break:break-word;">
-                        {{ strtoupper($fullNameFormal) }}
+                        {{ mb_strtoupper($fullNameFormal) }}
                     </td>
                 </tr>
                 <tr>
                     <td style="white-space:nowrap;font-weight:bold;padding-right:5px;vertical-align:top;">ADDRESS:</td>
-                    <td style="text-decoration:underline;">{{ strtoupper($address) }}</td>
+                    <td style="text-decoration:underline;">{{ mb_strtoupper($address) }}</td>
                 </tr>
                 <tr>
                     <td style="white-space:nowrap;font-weight:bold;padding-right:5px;">DATE OF BIRTH:</td>
-                    <td style="text-decoration:underline;">{{ strtoupper($bday) }}</td>
+                    <td style="text-decoration:underline;">{{ mb_strtoupper($bday) }}</td>
                 </tr>
                 <tr>
                     <td style="white-space:nowrap;font-weight:bold;padding-right:5px;">CONTACT #:</td>
@@ -547,7 +547,7 @@ body {
                 </tr>
                 <tr>
                     <td style="white-space:nowrap;font-weight:bold;padding-right:5px;">GENDER:</td>
-                    <td style="text-decoration:underline;">{{ strtoupper($gender) }}</td>
+                    <td style="text-decoration:underline;">{{ mb_strtoupper($gender) }}</td>
                 </tr>
                 <tr>
                     <td style="white-space:nowrap;font-weight:bold;padding-right:5px;">MEMBER SINCE:</td>
@@ -588,11 +588,11 @@ body {
             <table style="border-collapse:collapse;width:100%;line-height:1.3;">
                 <tr>
                     <td style="font-weight:bold;padding-right:4px;white-space:nowrap;vertical-align:top;">NAME:</td>
-                    <td style="text-decoration:underline;">{{ strtoupper($icName) }}</td>
+                    <td style="text-decoration:underline;">{{ mb_strtoupper($icName) }}</td>
                 </tr>
                 <tr>
                     <td style="font-weight:bold;padding-right:4px;vertical-align:top;">ADDRESS:</td>
-                    <td style="text-decoration:underline;">{{ strtoupper($icAddress) }}</td>
+                    <td style="text-decoration:underline;">{{ mb_strtoupper($icAddress) }}</td>
                 </tr>
                 <tr>
                     <td style="font-weight:bold;padding-right:4px;white-space:nowrap;">CONTACT:</td>
@@ -600,14 +600,14 @@ body {
                 </tr>
                 <tr>
                     <td style="font-weight:bold;padding-right:4px;white-space:nowrap;">RELATION:</td>
-                    <td style="text-decoration:underline;">{{ strtoupper($icRel) }}</td>
+                    <td style="text-decoration:underline;">{{ mb_strtoupper($icRel) }}</td>
                 </tr>
             </table>
         </div>
         <div style="position:absolute;bottom:30px;left:10px;z-index:1;
                     font-size:8px;font-weight:bold;text-decoration:underline;
                     text-transform:uppercase;width:93px;text-align:center;">
-            VALID UNTIL:<br>{{ strtoupper($validUntil) }}
+            VALID UNTIL:<br>{{ mb_strtoupper($validUntil) }}
         </div>
         <div style="position:absolute;bottom:10px;left:108px;right:8px;z-index:1;
                     font-size:6px;text-transform:uppercase;font-style:italic;line-height:1.4;">
@@ -618,7 +618,7 @@ body {
                     width:93px;text-align:center;font-size:6px;
                     font-weight:bold;text-transform:uppercase;
                     border-top:1px solid #333;padding-top:2px;line-height:1.3;">
-            {{ strtoupper($captain) }}<br>Barangay Captain
+            {{ mb_strtoupper($captain) }}<br>Barangay Captain
         </div>
 
     </div>

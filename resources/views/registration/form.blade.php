@@ -159,14 +159,14 @@
                 <select name="address" id="address-select" required class="form-select r-input{{ $err('address') }}">
                     <option value="">— Choose your zone —</option>
                     @foreach($addresses as $a)
-                    <option value="{{ $a->id }}" data-subd="{{ $a->is_subd }}" data-rules="{{ $a->rules_required }}" @selected(old('address') == $a->id)>{{ $a->description }}</option>
+                    <option value="{{ $a->id }}" data-subd="{{ $a->is_subd }}" data-rules="{{ $a->rules_required }}" data-types='@json($a->fieldTypes())' @selected(old('address') == $a->id)>{{ $a->description }}</option>
                     @endforeach
                 </select>
             </div>
             <div class="grid md:grid-cols-3 gap-5">
-                <div id="f-blk" class="hidden"><label class="r-label">Block No.</label><input type="number" name="blk" value="{{ old('blk') }}" min="1" inputmode="numeric" class="form-input r-input{{ $err('blk') }}"></div>
-                <div id="f-lot" class="hidden"><label class="r-label">Lot No.</label><input type="number" name="lot" value="{{ old('lot') }}" min="1" inputmode="numeric" class="form-input r-input{{ $err('lot') }}"></div>
-                <div id="f-phase" class="hidden"><label class="r-label">Phase</label><input type="number" name="phase" value="{{ old('phase') }}" min="1" inputmode="numeric" class="form-input r-input{{ $err('phase') }}"></div>
+                <div id="f-blk" class="hidden"><label class="r-label">Block No.</label><input type="text" name="blk" value="{{ old('blk') }}" data-zone-field="blk" inputmode="numeric" class="form-input r-input{{ $err('blk') }}"></div>
+                <div id="f-lot" class="hidden"><label class="r-label">Lot No.</label><input type="text" name="lot" value="{{ old('lot') }}" data-zone-field="lot" inputmode="numeric" class="form-input r-input{{ $err('lot') }}"></div>
+                <div id="f-phase" class="hidden"><label class="r-label">Phase</label><input type="text" name="phase" value="{{ old('phase') }}" data-zone-field="phase" inputmode="numeric" class="form-input r-input{{ $err('phase') }}"></div>
                 <div id="f-no" class="hidden"><label class="r-label">House No.</label><input type="text" name="no" value="{{ old('no') }}" maxlength="50" class="form-input r-input{{ $err('no') }}"></div>
                 <div id="f-street" class="hidden md:col-span-2"><label class="r-label">Street</label><input type="text" name="street" value="{{ old('street') }}" maxlength="250" class="form-input r-input{{ $err('street') }}"></div>
                 <div id="f-complete_address" class="hidden md:col-span-3"><label class="r-label">Complete address</label><textarea name="complete_address" rows="2" maxlength="500" class="form-input r-input">{{ old('complete_address') }}</textarea></div>
@@ -303,6 +303,7 @@
 @endsection
 
 @push('page-scripts')
+@include('partials.zone-field-types')
 <script>
 (function () {
     const form   = document.getElementById('reg-form');
@@ -479,8 +480,8 @@
     const selText = n => { const s = form.elements[n]; return s && s.value ? s.options[s.selectedIndex].text.trim() : ''; };
     const checked = n => form.querySelector(`input[type=checkbox][name="${n}"]`)?.checked;
     function buildReview() {
-        const addr = [val('no') && 'No. ' + val('no'), val('street'), val('blk') && 'Blk ' + val('blk'), val('lot') && 'Lot ' + val('lot'),
-                      val('phase') && 'Phase ' + val('phase'), val('complete_address'), selText('address')].filter(Boolean).join(', ');
+        const addr = [val('no') && 'No. ' + val('no'), val('street'), val('blk') && ((v, l) => /^\d/.test(v) ? l + ' ' + v : v)(val('blk'), 'Blk'), val('lot') && ((v, l) => /^\d/.test(v) ? l + ' ' + v : v)(val('lot'), 'Lot'),
+                      val('phase') && (/^\d/.test(val('phase')) ? 'Phase ' + val('phase') : val('phase')), val('complete_address'), selText('address')].filter(Boolean).join(', ');
         const groups = [checked('is_senior') && 'Senior citizen', checked('is_pwd') && 'PWD', checked('is_soloparents') && 'Solo parent'].filter(Boolean);
         const sections = {
             'About you': {

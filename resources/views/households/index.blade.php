@@ -338,7 +338,7 @@
 {{-- ══════════════════════════════════════════════════════════════════════════
      MODAL: New Household — 3-step wizard
 ══════════════════════════════════════════════════════════════════════════ --}}
-<div id="modal-household" class="fixed inset-0 z-[80] hidden items-center justify-center p-4">
+<div id="modal-household" data-zone-scope class="fixed inset-0 z-[80] hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" id="modal-hh-backdrop"></div>
     <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-lg z-10 flex flex-col max-h-[90vh]">
 
@@ -409,7 +409,7 @@
                     <select id="hh-address" name="addressId" class="form-select w-full">
                         <option value="">Select zone…</option>
                         @foreach($addresses as $addr)
-                            <option value="{{ $addr->id }}" data-subd="{{ $addr->is_subd }}">{{ $addr->description }}</option>
+                            <option value="{{ $addr->id }}" data-subd="{{ $addr->is_subd }}" data-types='@json($addr->fieldTypes())'>{{ $addr->description }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -418,11 +418,11 @@
                 <div id="hh-fields-subd" class="hidden grid grid-cols-2 gap-3">
                     <div>
                         <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Block</label>
-                        <input type="number" name="blk" id="hh-blk" class="form-input w-full" placeholder="e.g. 5">
+                        <input type="text" name="blk" id="hh-blk" data-zone-field="blk" class="form-input w-full" placeholder="e.g. 5">
                     </div>
                     <div>
                         <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Lot</label>
-                        <input type="number" name="lot" id="hh-lot" class="form-input w-full" placeholder="e.g. 12">
+                        <input type="text" name="lot" id="hh-lot" data-zone-field="lot" class="form-input w-full" placeholder="e.g. 12">
                     </div>
                     <div class="col-span-2">
                         <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Phase / Street</label>
@@ -536,7 +536,7 @@
 {{-- ══════════════════════════════════════════════════════════════════════════
      MODAL: Edit Household: address and ownership (simple, no steps)
 ══════════════════════════════════════════════════════════════════════════ --}}
-<div id="modal-edit-household" class="fixed inset-0 z-[80] hidden items-center justify-center p-4">
+<div id="modal-edit-household" data-zone-scope class="fixed inset-0 z-[80] hidden items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" id="modal-edit-hh-backdrop"></div>
     <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md z-10">
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700">
@@ -554,18 +554,18 @@
                 <select id="edit-hh-address" class="form-select w-full">
                     <option value="">Select zone…</option>
                     @foreach($addresses as $addr)
-                        <option value="{{ $addr->id }}" data-subd="{{ $addr->is_subd }}">{{ $addr->description }}</option>
+                        <option value="{{ $addr->id }}" data-subd="{{ $addr->is_subd }}" data-types='@json($addr->fieldTypes())'>{{ $addr->description }}</option>
                     @endforeach
                 </select>
             </div>
             <div id="edit-hh-fields-subd" class="hidden grid grid-cols-2 gap-3">
                 <div>
                     <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Block</label>
-                    <input type="number" id="edit-hh-blk" class="form-input w-full" placeholder="e.g. 5">
+                    <input type="text" id="edit-hh-blk" data-zone-field="blk" class="form-input w-full" placeholder="e.g. 5">
                 </div>
                 <div>
                     <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Lot</label>
-                    <input type="number" id="edit-hh-lot" class="form-input w-full" placeholder="e.g. 12">
+                    <input type="text" id="edit-hh-lot" data-zone-field="lot" class="form-input w-full" placeholder="e.g. 12">
                 </div>
                 <div class="col-span-2">
                     <label class="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-1.5">Phase / Street</label>
@@ -733,6 +733,11 @@
 @endsection
 
 @push('inline-scripts')
+@include('partials.zone-field-types')
+<script>
+// Blk / Lot / Phase starting with a number get their label (Blk 4); starting with a letter, shown as typed (a street).
+function partLabel(v, label) { v = String(v).trim(); return /^\d/.test(v) ? label + ' ' + v : v; }
+</script>
 <script>
 const ROUTES = {
     kpi:            '{{ route('households.kpi') }}',
@@ -902,17 +907,27 @@ function renderPagination(total, page, limit) {
 
     const from = (page - 1) * limit + 1;
     const to   = Math.min(page * limit, total);
-    info.textContent = `Showing ${from}–${to} of ${total}`;
+    const fmt = n => Number(n).toLocaleString();
+    info.textContent = `Showing ${fmt(from)}–${fmt(to)} of ${fmt(total)}`;
 
-    let html = '';
-    for (let i = 1; i <= totalPages; i++) {
-        html += `<button onclick="loadHouseholds(${i})"
-            class="w-8 h-8 rounded-lg text-sm font-medium transition-colors
-            ${i === page
-                ? 'bg-primary text-white'
-                : 'bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
-            }">${i}</button>`;
+    // Only the pages around the current one, plus the first and last:
+    // 1 … 4 5 [6] 7 8 … 804 (a big barangay has hundreds of pages).
+    const pages = new Set([1, totalPages]);
+    for (let i = Math.max(1, page - 2); i <= Math.min(totalPages, page + 2); i++) pages.add(i);
+    const list = [...pages].sort((a, b) => a - b);
+
+    const base  = 'h-8 min-w-[2rem] px-2 rounded-lg text-sm font-medium transition-colors';
+    const plain = 'bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600';
+    const off   = 'bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-300 dark:text-gray-500 cursor-not-allowed';
+
+    let html = `<button ${page <= 1 ? 'disabled' : `onclick="loadHouseholds(${page - 1})"`} class="${base} ${page <= 1 ? off : plain}" title="Previous"><i class="mgc_left_line"></i></button>`;
+    let prev = 0;
+    for (const i of list) {
+        if (i - prev > 1) html += `<span class="h-8 px-1 flex items-end text-gray-400">…</span>`;
+        html += `<button onclick="loadHouseholds(${i})" class="${base} ${i === page ? 'bg-primary text-white' : plain}">${fmt(i)}</button>`;
+        prev = i;
     }
+    html += `<button ${page >= totalPages ? 'disabled' : `onclick="loadHouseholds(${page + 1})"`} class="${base} ${page >= totalPages ? off : plain}" title="Next"><i class="mgc_right_line"></i></button>`;
     btns.innerHTML = html;
 }
 
@@ -1278,7 +1293,7 @@ function buildConfirmStep() {
         const blk = document.getElementById('hh-blk').value;
         const lot = document.getElementById('hh-lot').value;
         const ps  = document.getElementById('hh-phase').value;
-        addressStr = [blk ? 'Blk '+blk : '', lot ? 'Lot '+lot : '', ps, addrTxt].filter(Boolean).join(' ');
+        addressStr = [blk ? partLabel(blk, 'Blk') : '', lot ? partLabel(lot, 'Lot') : '', ps ? partLabel(ps, 'Ph') : '', addrTxt].filter(Boolean).join(' ');
     } else if (isSub === '0') {
         addressStr = [document.getElementById('hh-no').value, document.getElementById('hh-street').value, addrTxt].filter(Boolean).join(' ');
     } else {
@@ -1563,7 +1578,7 @@ document.getElementById('edit-hh-form').addEventListener('submit', function (e) 
         const b = document.getElementById('edit-hh-blk').value;
         const l = document.getElementById('edit-hh-lot').value;
         const p = document.getElementById('edit-hh-phase').value;
-        preview = [b ? 'Blk '+b : '', l ? 'Lot '+l : '', p, addrTxt].filter(Boolean).join(' ');
+        preview = [b ? partLabel(b, 'Blk') : '', l ? partLabel(l, 'Lot') : '', p ? partLabel(p, 'Ph') : '', addrTxt].filter(Boolean).join(' ');
     } else if (isSub === '0') {
         preview = [document.getElementById('edit-hh-no').value, document.getElementById('edit-hh-street').value, addrTxt].filter(Boolean).join(' ');
     } else {

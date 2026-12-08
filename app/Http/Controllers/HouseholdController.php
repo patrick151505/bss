@@ -335,7 +335,7 @@ class HouseholdController extends Controller
 
         $isSub = (int) $request->input('is_sub');
 
-        if ($err = $this->ownershipError($request)) {
+        if ($err = $this->ownershipError($request) ?? $this->blkLotError($request)) {
             return response()->json(['success' => false, 'message' => $err]);
         }
 
@@ -426,7 +426,7 @@ class HouseholdController extends Controller
 
         $isSub = (int) $request->input('is_sub');
 
-        if ($err = $this->ownershipError($request)) {
+        if ($err = $this->ownershipError($request) ?? $this->blkLotError($request)) {
             return response()->json(['success' => false, 'message' => $err]);
         }
 
@@ -821,6 +821,16 @@ class HouseholdController extends Controller
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
     /** Ownership is required; a rented house needs the owner's name. Null when fine. */
+    /** Blk / Lot must be numbers unless the zone allows letters (Settings → Zones). */
+    private function blkLotError(Request $request): ?string
+    {
+        if ((int) $request->input('is_sub') !== 1) return null;
+        $rules = array_intersect_key(Address::subFieldRules(Address::find($request->addressId)), array_flip(['blk', 'lot']));
+        foreach ($rules as &$r) $r[0] = 'nullable';   // the household form never made them required
+        $v = \Illuminate\Support\Facades\Validator::make($request->only('blk', 'lot'), $rules, Address::subFieldMessages());
+        return $v->fails() ? $v->errors()->first() : null;
+    }
+
     private function ownershipError(Request $request): ?string
     {
         $own = (string) $request->input('ownership');

@@ -456,7 +456,7 @@
                     <td data-col="zone" class="px-5 py-3 text-gray-700 dark:text-gray-300">
                         {{ $c->addressZone->description ?? '—' }}
                         @if($c->addressZone && $c->addressZone->is_subd == 1 && ($c->blk || $c->lot))
-                            <span class="text-xs text-gray-400 block">@if($c->blk)Blk {{ $c->blk }} @endif @if($c->lot)Lot {{ $c->lot }} @endif @if($c->phase)Ph {{ $c->phase }}@endif</span>
+                            <span class="text-xs text-gray-400 block">{{ \App\Models\Address::partText('blk', $c->blk) }} {{ \App\Models\Address::partText('lot', $c->lot) }} {{ \App\Models\Address::phaseText($c->phase) }}</span>
                         @elseif($c->no || $c->street)
                             <span class="text-xs text-gray-400 block">{{ trim(($c->no ?? '') . ' ' . ($c->street ?? '')) }}</span>
                         @endif

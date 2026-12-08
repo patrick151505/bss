@@ -478,19 +478,11 @@ class CitizenController extends Controller
             },
         ];
 
+        // Blk / Lot / Phase: required and numbers-only or letters, as set on the zone (Settings → Zones)
         $addressRecord = Address::find($request->address);
-        if ($addressRecord && $addressRecord->rules_required) {
-            foreach (explode(',', $addressRecord->rules_required) as $field) {
-                $field = trim($field);
-                if (!$field) continue;
-                if ($field === 'street') {
-                    $rules['street'] = 'required|max:250';
-                } elseif ($field === 'phase') {
-                    $rules['phase'] = 'required|numeric|min:1|max:99';
-                } else {
-                    $rules[$field] = 'required|numeric|min:1|max:9999';
-                }
-            }
+        $rules = array_merge($rules, Address::subFieldRules($addressRecord));
+        if ($addressRecord && in_array('street', $addressRecord->requiredFields(), true)) {
+            $rules['street'] = 'required|max:250';
         }
 
         $messages = [
@@ -503,7 +495,7 @@ class CitizenController extends Controller
         // Settings → Citizen Fields decides what else is required / unique.
         $rules = \App\Support\CitizenFieldRules::apply($rules) + \App\Support\CitizenCustomFields::rules();
         $this->staySinceBirth($request);
-        $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
+        $request->validate($rules, $messages + Address::subFieldMessages(), \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
 
         // A renter who will head a new household must name the house owner.
         if ($request->input('hh_role') === 'household_head' && (string) $request->input('owner_status') === '0' && trim((string) $request->input('house_owner_name')) === '') {
@@ -886,20 +878,11 @@ class CitizenController extends Controller
             },
         ];
 
-        // Dynamic address sub-field rules from eb_address.rules_required
+        // Blk / Lot / Phase: required and numbers-only or letters, as set on the zone (Settings → Zones)
         $addressRecord = Address::find($request->address);
-        if ($addressRecord && $addressRecord->rules_required) {
-            foreach (explode(',', $addressRecord->rules_required) as $field) {
-                $field = trim($field);
-                if (!$field) continue;
-                if ($field === 'street') {
-                    $rules['street'] = 'required|max:250';
-                } elseif ($field === 'phase') {
-                    $rules['phase'] = 'required|numeric|min:1|max:99';
-                } else {
-                    $rules[$field] = 'required|numeric|min:1|max:9999';
-                }
-            }
+        $rules = array_merge($rules, Address::subFieldRules($addressRecord));
+        if ($addressRecord && in_array('street', $addressRecord->requiredFields(), true)) {
+            $rules['street'] = 'required|max:250';
         }
 
         $messages = [
@@ -911,7 +894,7 @@ class CitizenController extends Controller
 
         $rules = \App\Support\CitizenFieldRules::apply($rules, 'citizen', $citizen) + \App\Support\CitizenCustomFields::rules();
         $this->staySinceBirth($request);
-        $request->validate($rules, $messages, \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
+        $request->validate($rules, $messages + Address::subFieldMessages(), \App\Support\CitizenFieldRules::attributes() + \App\Support\CitizenCustomFields::attributes());
 
         // A renter who will head a new household must name the house owner.
         if ($request->input('hh_action') === 'assign' && $request->input('hh_role') === 'household_head' && (string) $request->input('owner_status') === '0' && trim((string) $request->input('house_owner_name')) === '') {
@@ -1793,9 +1776,9 @@ class CitizenController extends Controller
                     $address = '';
                     if ($household) {
                         $parts = [];
-                        if ($household->blk)           $parts[] = 'Blk ' . $household->blk;
-                        if ($household->lot)           $parts[] = 'Lot ' . $household->lot;
-                        if ($household->phaseStreet)   $parts[] = $household->phaseStreet;
+                        if ($household->blk)           $parts[] = Address::partText('blk', $household->blk);
+                        if ($household->lot)           $parts[] = Address::partText('lot', $household->lot);
+                        if ($household->phaseStreet)   $parts[] = Address::phaseText($household->phaseStreet);
                         if ($household->no)            $parts[] = $household->no;
                         if ($household->address)       $parts[] = $household->address->description ?? '';
                         $address = implode(', ', array_filter($parts));

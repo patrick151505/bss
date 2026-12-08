@@ -22,8 +22,6 @@ class Household extends Model
         'date_lastupdated' => 'datetime',
         'archived_at'      => 'datetime',
         'is_active'        => 'boolean',
-        'blk'              => 'integer',
-        'lot'              => 'integer',
         'addressId'        => 'integer',
         'citizenHeadId'    => 'integer',
         'user_id'          => 'integer',
@@ -135,9 +133,9 @@ class Household extends Model
 
         if ($this->blk && $this->lot) {
             $parts = [];
-            if ($this->blk) $parts[] = 'Blk ' . $this->blk;
-            if ($this->lot) $parts[] = 'Lot ' . $this->lot;
-            if ($this->phaseStreet) $parts[] = $this->phaseStreet;
+            if ($this->blk) $parts[] = Address::partText('blk', $this->blk);
+            if ($this->lot) $parts[] = Address::partText('lot', $this->lot);
+            if ($this->phaseStreet) $parts[] = Address::phaseText($this->phaseStreet);
             $parts[] = $addr;
             return implode(' ', $parts);
         }

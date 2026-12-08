@@ -22,9 +22,9 @@
     $addressLine = collect([
         !empty($d['no']) ? 'No. ' . $d['no'] : null,
         $d['street'] ?? null,
-        !empty($d['blk']) ? 'Blk ' . $d['blk'] : null,
-        !empty($d['lot']) ? 'Lot ' . $d['lot'] : null,
-        !empty($d['phase']) ? 'Phase ' . $d['phase'] : null,
+        !empty($d['blk']) ? \App\Models\Address::partText('blk', $d['blk']) : null,
+        !empty($d['lot']) ? \App\Models\Address::partText('lot', $d['lot']) : null,
+        !empty($d['phase']) ? \App\Models\Address::phaseText($d['phase'], 'Phase') : null,
         $d['complete_address'] ?? null,
         $zone?->description,
     ])->filter()->implode(', ');
@@ -273,6 +273,7 @@
 @endsection
 
 @push('inline-scripts')
+@include('partials.zone-field-types')
 <script>
 function confirmApprove() {
     Swal.fire({

@@ -195,7 +195,7 @@ class BirthdayController extends Controller
     {
         return [
             'citizen_id'     => ['label' => 'Citizen ID',     'value' => fn($c) => \App\Models\Setting::instance()->formatCitizenId($c->id)],
-            'fullname'       => ['label' => 'Full Name',      'value' => fn($c) => trim($c->lname . ', ' . $c->fname . ($c->mname ? ' ' . substr($c->mname, 0, 1) . '.' : '') . ($c->suffix ? ' ' . $c->suffix : ''))],
+            'fullname'       => ['label' => 'Full Name',      'value' => fn($c) => trim($c->lname . ', ' . $c->fname . ($c->mname ? ' ' . mb_substr($c->mname, 0, 1) . '.' : '') . ($c->suffix ? ' ' . $c->suffix : ''))],
             'birthday'       => ['label' => 'Birthday',       'value' => fn($c) => $c->bday ? $c->bday->format('F d') : ''],
             'birth_year'     => ['label' => 'Birth Year',     'value' => fn($c) => $c->bday ? $c->bday->format('Y') : ''],
             'age'            => ['label' => 'Age',            'value' => fn($c) => $c->age ?? ''],

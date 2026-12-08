@@ -122,7 +122,8 @@
                             </td>
                             <td class="px-5 py-3">
                                 @if($addr->is_subd === 1)
-                                    @if(count($rulesArr))
+                                    @php $lettersOk = collect($addr->fieldTypes())->filter(fn ($t) => $t === 'text')->keys(); @endphp
+                                    @if(count($rulesArr) || $lettersOk->count())
                                         <div class="flex flex-wrap gap-1">
                                             @foreach($rulesArr as $r)
                                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-warning/10 text-warning">
@@ -130,7 +131,14 @@
                                                     {{ $ruleLabels[$r] ?? $r }} required
                                                 </span>
                                             @endforeach
+                                            @foreach($lettersOk as $f)
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-info/10 text-info" title="Letters and numbers allowed, e.g. 4A">
+                                                    <i class="mgc_font_line text-[10px]"></i>
+                                                    {{ $ruleLabels[$f] ?? $f }}: letters ok
+                                                </span>
+                                            @endforeach
                                         </div>
+                                        <p class="text-[11px] text-gray-400 mt-1">e.g. {{ $addr->sampleAddress() }}</p>
                                     @else
                                         <span class="text-xs text-gray-400">No required fields set</span>
                                     @endif
@@ -156,7 +164,7 @@
                             </td>
                             <td class="px-5 py-3 text-right">
                                 <div class="flex justify-end gap-1">
-                                    <button onclick="editZone({{ $addr->id }}, {{ json_encode($addr->description) }}, {{ $addr->is_subd }}, {{ json_encode($addr->rules_required ?? '') }})"
+                                    <button onclick="editZone({{ $addr->id }}, {{ json_encode($addr->description) }}, {{ $addr->is_subd }}, {{ json_encode($addr->rules_required ?? '') }}, {{ json_encode($addr->fieldTypes()) }})"
                                             class="p-1.5 rounded text-gray-400 hover:text-primary hover:bg-primary/10 transition" title="Edit">
                                         <i class="mgc_edit_line text-base"></i>
                                     </button>
@@ -219,37 +227,47 @@
                         </select>
                     </div>
 
-                    {{-- Required fields (subdivision only) --}}
+                    {{-- Subdivision parts: required or not, numbers only or letters too --}}
                     <div id="rules-section" class="hidden">
-                        <label class="form-label">Required Fields for this Subdivision</label>
+                        <label class="form-label">Block, Lot and Phase</label>
                         <p class="text-xs text-gray-400 mb-3">
-                            Checked fields will be <span class="font-semibold text-warning">required</span> when a citizen selects this zone.
+                            Tick <span class="font-semibold text-warning">Required</span> to make a part a must when a citizen picks this zone.
+                            Choose <span class="font-semibold">Letters and numbers</span> where this subdivision uses blocks like 4A or lots like 12-B.
                         </p>
                         <div class="space-y-2">
-                            <label class="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer">
-                                <input type="checkbox" name="rule_blk" id="rule-blk" value="1"
-                                       class="rounded border-gray-300 text-primary focus:ring-primary">
+                            @foreach(\App\Models\Address::SUB_FIELDS as $f => $label)
+                            <div class="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700">
+                                <p class="w-14 text-sm font-medium text-gray-800 dark:text-gray-100 shrink-0">{{ $label }}</p>
+                                <select name="type_{{ $f }}" id="type-{{ $f }}" class="form-select form-select-sm py-1 text-xs flex-1 min-w-0" onchange="updateSample()">
+                                    @foreach(\App\Models\Address::FIELD_TYPES as $tv => $tl)
+                                        <option value="{{ $tv }}">{{ $tl }}</option>
+                                    @endforeach
+                                </select>
+                                <label class="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300 cursor-pointer shrink-0">
+                                    <input type="checkbox" name="rule_{{ $f }}" id="rule-{{ $f }}" value="1" onchange="updateSample()"
+                                           class="rounded border-gray-300 text-primary focus:ring-primary">
+                                    Required
+                                </label>
+                            </div>
+                            @endforeach
+                        </div>
+
+                        {{-- Sample: how the parts look with these settings --}}
+                        <div class="mt-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-700/40 border border-dashed border-gray-200 dark:border-gray-600">
+                            <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Sample</p>
+                            <div class="grid grid-cols-3 gap-2 mb-2">
+                                @foreach(\App\Models\Address::SUB_FIELDS as $f => $label)
                                 <div>
-                                    <p class="text-sm font-medium text-gray-800 dark:text-gray-100">Block No.</p>
-                                    <p class="text-xs text-gray-400">Citizen must enter their block number</p>
+                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 mb-0.5">{{ $label }}<span id="sample-req-{{ $f }}" class="hidden text-danger"> *</span></p>
+                                    <div id="sample-{{ $f }}" class="px-2 py-1 rounded border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-800 dark:text-gray-100"></div>
+                                    <p id="sample-hint-{{ $f }}" class="text-[10px] text-gray-400 mt-0.5"></p>
                                 </div>
-                            </label>
-                            <label class="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer">
-                                <input type="checkbox" name="rule_lot" id="rule-lot" value="1"
-                                       class="rounded border-gray-300 text-primary focus:ring-primary">
-                                <div>
-                                    <p class="text-sm font-medium text-gray-800 dark:text-gray-100">Lot No.</p>
-                                    <p class="text-xs text-gray-400">Citizen must enter their lot number</p>
-                                </div>
-                            </label>
-                            <label class="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer">
-                                <input type="checkbox" name="rule_phase" id="rule-phase" value="1"
-                                       class="rounded border-gray-300 text-primary focus:ring-primary">
-                                <div>
-                                    <p class="text-sm font-medium text-gray-800 dark:text-gray-100">Phase</p>
-                                    <p class="text-xs text-gray-400">Citizen must enter their phase number</p>
-                                </div>
-                            </label>
+                                @endforeach
+                            </div>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">Shows as: <span id="sample-address" class="font-medium text-gray-800 dark:text-gray-100"></span></p>
+                            <p id="sample-street" class="hidden text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                Starting with a letter, a part is shown as typed (no Blk / Lot / Ph label): <span id="sample-street-address" class="font-medium text-gray-800 dark:text-gray-100"></span>
+                            </p>
                         </div>
                     </div>
 
@@ -271,7 +289,7 @@
                 </div>
                 <div class="flex gap-2">
                     <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary shrink-0 mt-0.5">Subdivision</span>
-                    <p class="text-xs text-gray-400">Shows blk/lot/phase. You control which are required.</p>
+                    <p class="text-xs text-gray-400">Shows blk/lot/phase. You control which are required, and which take letters too (Blk 4A, Lot 12-B).</p>
                 </div>
                 <div class="flex gap-2">
                     <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300 shrink-0 mt-0.5">Others</span>
@@ -343,9 +361,39 @@ let editingId = null;
 function toggleRules() {
     const type = document.getElementById('inp-type').value;
     document.getElementById('rules-section').classList.toggle('hidden', type !== '1');
+    updateSample();
 }
 
-function editZone(id, description, isSubd, rulesStr) {
+// Sample values per part: [numbers only, letters and numbers]
+const SAMPLE_VALUES = { blk: ['12', '12A'], lot: ['4', '4-B'], phase: ['2', '2B'] };
+const SAMPLE_SHORT  = { blk: 'Blk', lot: 'Lot', phase: 'Ph' };
+// A part starting with a number gets its label (Blk 12A, Lot 4-B, Ph 2B); starting with a letter it is shown as typed (a street or name).
+const partText = (f, v) => /^\d/.test(v) ? SAMPLE_SHORT[f] + ' ' + v : v;
+const LETTER_FIRST = { blk: 'Bldg A', lot: 'Unit 5', phase: 'Sampaguita St.' };
+
+function updateSample() {
+    const parts = [];
+    for (const f of Object.keys(SAMPLE_VALUES)) {
+        const text = document.getElementById('type-' + f).value === 'text';
+        const val  = SAMPLE_VALUES[f][text ? 1 : 0];
+        document.getElementById('sample-' + f).textContent = val;
+        document.getElementById('sample-hint-' + f).textContent = !text ? 'numbers only' : 'or e.g. ' + LETTER_FIRST[f];
+        document.getElementById('sample-req-' + f).classList.toggle('hidden', !document.getElementById('rule-' + f).checked);
+        parts.push(partText(f, val));
+    }
+    const name = document.getElementById('inp-description').value.trim().toUpperCase() || 'SUBDIVISION';
+    document.getElementById('sample-address').textContent = parts.join(', ') + ', ' + name;
+    // Second sample: the parts that take letters, typed starting with a letter (no label).
+    const textParts = Object.keys(SAMPLE_VALUES).filter(f => document.getElementById('type-' + f).value === 'text');
+    document.getElementById('sample-street').classList.toggle('hidden', !textParts.length);
+    if (textParts.length) document.getElementById('sample-street-address').textContent =
+        Object.keys(SAMPLE_VALUES).map(f => textParts.includes(f) ? LETTER_FIRST[f] : partText(f, SAMPLE_VALUES[f][0]))
+            .concat(name).join(', ');
+}
+document.getElementById('inp-description').addEventListener('input', updateSample);
+updateSample();
+
+function editZone(id, description, isSubd, rulesStr, types) {
     editingId = id;
 
     // Update form action to PUT route
@@ -364,6 +412,8 @@ function editZone(id, description, isSubd, rulesStr) {
     document.getElementById('rule-blk').checked   = rules.includes('blk');
     document.getElementById('rule-lot').checked   = rules.includes('lot');
     document.getElementById('rule-phase').checked = rules.includes('phase');
+    for (const f of ['blk', 'lot', 'phase']) document.getElementById('type-' + f).value = (types && types[f]) || 'number';
+    updateSample();
 
     // Update UI
     document.getElementById('form-title').innerHTML = '<i class="mgc_edit_line me-2 text-warning"></i>Edit Zone';
@@ -383,6 +433,7 @@ function cancelEdit() {
     document.getElementById('form-zone-id').value = '';
     form.reset();
     document.getElementById('rules-section').classList.add('hidden');
+    updateSample();
 
     document.getElementById('form-title').innerHTML = '<i class="mgc_add_circle_line me-2 text-primary"></i>Add Zone';
     document.getElementById('submit-btn').innerHTML = '<i class="mgc_add_circle_line me-1"></i> Add Zone';

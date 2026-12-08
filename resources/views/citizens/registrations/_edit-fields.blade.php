@@ -42,13 +42,13 @@
             <label class="form-label">Zone / Area {!! $req !!}</label>
             <select name="address" id="rv-address" required class="form-select w-full{{ $bad('address') }}">
                 @foreach($addresses as $a)
-                <option value="{{ $a->id }}" data-subd="{{ $a->is_subd }}" data-rules="{{ $a->rules_required }}" @selected((string) $v('address') === (string) $a->id)>{{ $a->description }}</option>
+                <option value="{{ $a->id }}" data-subd="{{ $a->is_subd }}" data-rules="{{ $a->rules_required }}" data-types='@json($a->fieldTypes())' @selected((string) $v('address') === (string) $a->id)>{{ $a->description }}</option>
                 @endforeach
             </select>
         </div>
-        <div id="rv-f-blk"><label class="form-label">Block No.</label><input type="number" name="blk" value="{{ $v('blk') }}" min="1" class="form-input w-full{{ $bad('blk') }}"></div>
-        <div id="rv-f-lot"><label class="form-label">Lot No.</label><input type="number" name="lot" value="{{ $v('lot') }}" min="1" class="form-input w-full{{ $bad('lot') }}"></div>
-        <div id="rv-f-phase"><label class="form-label">Phase</label><input type="number" name="phase" value="{{ $v('phase') }}" min="1" class="form-input w-full{{ $bad('phase') }}"></div>
+        <div id="rv-f-blk"><label class="form-label">Block No.</label><input type="text" name="blk" value="{{ $v('blk') }}" data-zone-field="blk" class="form-input w-full{{ $bad('blk') }}"></div>
+        <div id="rv-f-lot"><label class="form-label">Lot No.</label><input type="text" name="lot" value="{{ $v('lot') }}" data-zone-field="lot" class="form-input w-full{{ $bad('lot') }}"></div>
+        <div id="rv-f-phase"><label class="form-label">Phase</label><input type="text" name="phase" value="{{ $v('phase') }}" data-zone-field="phase" class="form-input w-full{{ $bad('phase') }}"></div>
         <div id="rv-f-no"><label class="form-label">House No.</label><input type="text" name="no" value="{{ $v('no') }}" maxlength="50" class="form-input w-full{{ $bad('no') }}"></div>
         <div id="rv-f-street" class="md:col-span-2"><label class="form-label">Street</label><input type="text" name="street" value="{{ $v('street') }}" maxlength="250" class="form-input w-full{{ $bad('street') }}"></div>
         <div id="rv-f-complete_address" class="md:col-span-3"><label class="form-label">Complete address</label><textarea name="complete_address" rows="2" maxlength="500" class="form-input w-full">{{ $v('complete_address') }}</textarea></div>

@@ -844,11 +844,11 @@
             <div class="k-fgrid">
                 <div class="wide"><label class="k-label" for="u-address">Zone / area</label>
                     <select id="u-address" class="k-input">
-                        @foreach($zones as $z)<option value="{{ $z->id }}" data-subd="{{ $z->is_subd }}" data-rules="{{ $z->rules_required }}">{{ $z->description }}</option>@endforeach
+                        @foreach($zones as $z)<option value="{{ $z->id }}" data-subd="{{ $z->is_subd }}" data-rules="{{ $z->rules_required }}" data-types='@json($z->fieldTypes())'>{{ $z->description }}</option>@endforeach
                     </select></div>
-                <div data-part="blk"><label class="k-label" for="u-blk">Block no.</label><input type="number" id="u-blk" class="k-input" min="1" inputmode="numeric"></div>
-                <div data-part="lot"><label class="k-label" for="u-lot">Lot no.</label><input type="number" id="u-lot" class="k-input" min="1" inputmode="numeric"></div>
-                <div data-part="phase"><label class="k-label" for="u-phase">Phase</label><input type="number" id="u-phase" class="k-input" min="1" inputmode="numeric"></div>
+                <div data-part="blk"><label class="k-label" for="u-blk">Block no.</label><input type="text" id="u-blk" data-zone-field="blk" class="k-input" inputmode="numeric"></div>
+                <div data-part="lot"><label class="k-label" for="u-lot">Lot no.</label><input type="text" id="u-lot" data-zone-field="lot" class="k-input" inputmode="numeric"></div>
+                <div data-part="phase"><label class="k-label" for="u-phase">Phase</label><input type="text" id="u-phase" data-zone-field="phase" class="k-input" inputmode="numeric"></div>
                 <div data-part="no"><label class="k-label" for="u-no">House no.</label><input type="text" id="u-no" class="k-input" maxlength="50"></div>
                 <div data-part="street" class="wide"><label class="k-label" for="u-street">Street</label><input type="text" id="u-street" class="k-input" maxlength="250"></div>
                 <div data-part="complete_address" class="wide"><label class="k-label" for="u-complete_address">Complete address</label><textarea id="u-complete_address" class="k-input" rows="2" maxlength="500"></textarea></div>
@@ -1746,5 +1746,6 @@ const K = (() => {
     return { go, home, start, nextResident, preview, submit, wrong, register, stillHere: bump, detailsOk, openUpdate, sendUpdate, camOpen, camClose, camFlip, logoutCancel, logoutGo };
 })();
 </script>
+@include('partials.zone-field-types')
 </body>
 </html>

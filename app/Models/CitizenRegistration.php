@@ -25,6 +25,16 @@ class CitizenRegistration extends Model
 
     const STATUSES = ['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'];
 
+    protected static function booted(): void
+    {
+        // Same name style as citizens ("Juan Dela Cruz"), so the review list matches.
+        static::saving(function (self $r) {
+            foreach (['fname', 'mname', 'lname', 'suffix'] as $f) {
+                if ($r->isDirty($f) && is_string($r->{$f})) $r->{$f} = \App\Support\NameCase::format($r->{$f});
+            }
+        });
+    }
+
     public function token()
     {
         return $this->belongsTo(RegistrationToken::class, 'token_id');

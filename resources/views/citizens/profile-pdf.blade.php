@@ -126,7 +126,7 @@
     <tr>
         <td class="k">Zone / Area</td><td class="v">{{ $zone->description ?? '—' }}</td>
         @if($zone && $zone->is_subd == 1)
-            <td class="k">Blk / Lot / Phase</td><td class="v">{{ $dash(trim(($citizen->blk ? 'Blk ' . $citizen->blk : '') . ($citizen->lot ? ' Lot ' . $citizen->lot : '') . ($citizen->phase ? ' Phase ' . $citizen->phase : ''))) }}</td>
+            <td class="k">Blk / Lot / Phase</td><td class="v">{{ $dash(trim(\App\Models\Address::partText('blk', $citizen->blk) . ($citizen->lot ? ' ' . \App\Models\Address::partText('lot', $citizen->lot) : '') . ($citizen->phase ? ' ' . \App\Models\Address::phaseText($citizen->phase, 'Phase') : ''))) }}</td>
         @else
             <td class="k">House no. / Street</td><td class="v">{{ $dash(trim(($citizen->no ?? '') . ' ' . ($citizen->street ?? ''))) }}</td>
         @endif

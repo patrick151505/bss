@@ -60,11 +60,11 @@ class CitizenId extends Model
     ): array {
         $setting = Setting::instance();
 
-        $lname   = strtoupper($c->lname ?? '');
+        $lname   = mb_strtoupper($c->lname ?? '');
         $fname   = $c->fname ?? '';
         $mname   = $c->mname ?? '';
         $suffix  = $c->suffix ?? '';
-        $midInit = $mname ? strtoupper(substr($mname, 0, 1)) . '.' : '';
+        $midInit = $mname ? mb_strtoupper(mb_substr($mname, 0, 1)) . '.' : '';
 
         $fullNameFormal = trim(($lname ? $lname . ',' : '') . ' '
             . trim(implode(' ', array_filter([$fname, $midInit, $suffix]))));
@@ -83,7 +83,7 @@ class CitizenId extends Model
         ]);
 
         return [
-            'full_name'       => strtoupper($fullNameFormal),
+            'full_name'       => mb_strtoupper($fullNameFormal),
             'fname'           => $fname,
             'lname'           => $lname,
             'mname'           => $mname,

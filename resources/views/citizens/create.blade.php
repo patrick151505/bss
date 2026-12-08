@@ -185,6 +185,7 @@
                                 <option value="{{ $addr->id }}"
                                     data-subd="{{ $addr->is_subd }}"
                                     data-rules="{{ $addr->rules_required }}"
+                                    data-types='@json($addr->fieldTypes())'
                                     {{ old('address') == $addr->id ? 'selected' : '' }}>
                                     {{ $addr->description }}
                                 </option>
@@ -196,22 +197,22 @@
                     {{-- Subdivision fields (blk, lot, phase) --}}
                     <div id="field-blk" class="hidden">
                         <label class="form-label">Block No.</label>
-                        <input type="number" name="blk" value="{{ old('blk') }}"
-                            class="form-input" min="1">
+                        <input type="text" name="blk" value="{{ old('blk') }}" data-zone-field="blk"
+                            class="form-input">
                         @error('blk') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div id="field-lot" class="hidden">
                         <label class="form-label">Lot No.</label>
-                        <input type="number" name="lot" value="{{ old('lot') }}"
-                            class="form-input" min="1">
+                        <input type="text" name="lot" value="{{ old('lot') }}" data-zone-field="lot"
+                            class="form-input">
                         @error('lot') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
 
                     <div id="field-phase" class="hidden">
                         <label class="form-label">Phase</label>
-                        <input type="number" name="phase" value="{{ old('phase') }}"
-                            class="form-input" min="1">
+                        <input type="text" name="phase" value="{{ old('phase') }}" data-zone-field="phase"
+                            class="form-input">
                         @error('phase') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
 
@@ -237,6 +238,8 @@
                             class="form-input w-full">{{ old('complete_address') }}</textarea>
                         @error('complete_address') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
                     </div>
+
+                    @include('citizens._address-preview')
 
                     <div>
                         <label class="form-label">Month / Year of Stay <span class="text-danger">*</span></label>
@@ -1119,12 +1122,12 @@ function fillAddressFromHousehold(h) {
             if (lotEl)   lotEl.value   = h.lot        ?? '';
             if (phaseEl) {
                 // phaseStreet may be "Ph 2 Rizal St" — try to extract just the phase number
-                const phaseMatch = (h.phaseStreet ?? '').match(/^(\d+)/);
+                const phaseMatch = (h.phaseStreet ?? '').match(/^(?:ph(?:ase)?\.?\s*)?(\d+[A-Za-z]?)\b/i);
                 phaseEl.value = phaseMatch ? phaseMatch[1] : '';
             }
             if (stEl) {
                 // street is the remainder after the phase number
-                const stMatch = (h.phaseStreet ?? '').match(/^\d+\s*(.*)/);
+                const stMatch = (h.phaseStreet ?? '').match(/^(?:ph(?:ase)?\.?\s*)?\d+[A-Za-z]?\b\s*(.*)/i);
                 stEl.value = stMatch ? stMatch[1].trim() : (h.phaseStreet ?? '');
             }
         } else if (isSubd === 2) {
@@ -1153,6 +1156,7 @@ document.addEventListener('DOMContentLoaded', () => {
 @endsection
 
 @push('inline-scripts')
+@include('partials.zone-field-types')
 <script>
 // Renting: ask for the house owner's name.
 (function () {

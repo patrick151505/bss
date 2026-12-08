@@ -47,7 +47,7 @@ class KioskController extends Controller
             'slides' => KioskSlide::forScreen(),
             'brgy'   => \App\Models\Setting::instance(),
             // For the "Update my details" form.
-            'zones'  => \App\Models\Address::where('is_active', 1)->ordered()->get(['id', 'description', 'is_subd', 'rules_required']),
+            'zones'  => \App\Models\Address::where('is_active', 1)->ordered()->get(['id', 'description', 'is_subd', 'rules_required', 'field_types']),
             'civils' => \App\Models\CivilStatus::orderBy('id')->get(['id', 'description']),
         ]);
     }
@@ -203,7 +203,7 @@ class KioskController extends Controller
         $rules  = array_intersect_key($base, array_flip($fields));
         $rules['contact'] = $phone;
         $rules['email']   = 'nullable|email|max:250';
-        $data = $request->validate($rules, ['pricinct_no.required' => 'Precinct No. is required for registered voters.']);
+        $data = $request->validate($rules, ['pricinct_no.required' => 'Precinct No. is required for registered voters.'] + \App\Models\Address::subFieldMessages());
 
         // Masked fields: blank = keep what is on record.
         foreach (['contact', 'email', 'ic_contact', 'ic_email'] as $f) {
