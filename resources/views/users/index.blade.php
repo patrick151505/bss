@@ -41,6 +41,27 @@
     </div>
 </div>
 @endif
+@if(session('invite_link'))
+@php $inv = session('invite_link'); @endphp
+<div class="mb-4 p-4 rounded-lg {{ $inv['emailed'] ? 'bg-success/10 border-success/30' : 'bg-warning/10 border-warning/30' }} border flex gap-3">
+    <i class="mgc_mail_send_line {{ $inv['emailed'] ? 'text-success' : 'text-warning' }} text-xl mt-0.5 shrink-0"></i>
+    <div class="flex-1 min-w-0 space-y-2">
+        <p class="text-sm text-gray-800 dark:text-gray-100 font-medium">
+            @if($inv['intro']){{ $inv['intro'] }} @endif
+            @if($inv['emailed'])
+                An invite link was emailed to {{ $inv['email'] }}. You can also send it to {{ $inv['name'] }} another way (chat, text):
+            @else
+                The invite email to {{ $inv['name'] }} could not be sent (email is not set up on this server). Give them this link instead:
+            @endif
+        </p>
+        <div class="flex items-center gap-2">
+            <input type="text" readonly value="{{ $inv['url'] }}" id="reset-url" class="form-input text-xs w-full" onclick="this.select()">
+            <button type="button" class="btn btn-sm bg-primary text-white shrink-0" onclick="copyResetLink(this)"><i class="mgc_copy_2_line"></i> Copy</button>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400">They open it, choose their own password, then log in with their email. It works once, for {{ $inv['lasts'] }}. Send it only to {{ $inv['name'] }}: whoever opens it can set the password.</p>
+    </div>
+</div>
+@endif
 @if(session('error'))
 <div class="mb-4 p-4 rounded-lg bg-danger/10 border border-danger/30 flex gap-3">
     <i class="mgc_alert_line text-danger text-xl mt-0.5 shrink-0"></i>
@@ -99,6 +120,10 @@
                                         @else
                                         <span title="{{ $user->last_login_at->format('M d, Y g:i A') }}">Last login {{ $user->last_login_at->diffForHumans() }}</span>
                                         @endcan
+                                    @elseif(($invited[$user->email] ?? null) === 'pending')
+                                        <span class="text-info">Invited: has not set a password yet</span>
+                                    @elseif(($invited[$user->email] ?? null) === 'expired')
+                                        <span class="text-warning">Invite link expired: send a new one with the key button</span>
                                     @else
                                         Not logged in yet
                                     @endif
@@ -153,8 +178,9 @@
                                     @if(!$lockedForMe && auth()->user()->can('users.reset'))
                                     <form action="{{ route('users.reset-password', $user) }}" method="POST" id="reset-{{ $user->id }}">
                                         @csrf
-                                        <button type="button" onclick="confirmReset({{ $user->id }}, @js($user->name), @js($user->email))"
-                                                class="p-1.5 rounded text-gray-400 hover:text-info hover:bg-info/10 transition" title="Reset password">
+                                        @php $isInvited = isset($invited[$user->email]); @endphp
+                                        <button type="button" onclick="confirmReset({{ $user->id }}, @js($user->name), @js($user->email), {{ $isInvited ? 'true' : 'false' }})"
+                                                class="p-1.5 rounded text-gray-400 hover:text-info hover:bg-info/10 transition" title="{{ $isInvited ? 'Resend invite link' : 'Reset password' }}">
                                             <i class="mgc_key_2_line text-base"></i>
                                         </button>
                                     </form>
@@ -220,7 +246,23 @@
                                required maxlength="255">
                     </div>
 
-                    <div>
+                    {{-- New accounts only: set a password now, or let the user set their own from a link. --}}
+                    <div id="pw-mode-field">
+                        <label class="form-label">Password</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-start gap-2 p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-primary">
+                                <input type="radio" name="password_mode" value="invite" class="form-radio text-primary mt-0.5" onchange="setPasswordMode()" {{ old('password_mode', 'invite') === 'invite' ? 'checked' : '' }}>
+                                <span class="text-sm text-gray-800 dark:text-gray-100 leading-tight">Send an invite link<span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">They set their own password</span></span>
+                            </label>
+                            <label class="flex items-start gap-2 p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-primary">
+                                <input type="radio" name="password_mode" value="set" class="form-radio text-primary mt-0.5" onchange="setPasswordMode()" {{ old('password_mode') === 'set' ? 'checked' : '' }}>
+                                <span class="text-sm text-gray-800 dark:text-gray-100 leading-tight">Set a password now<span class="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">You give it to them</span></span>
+                            </label>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-1" id="pw-mode-hint">The link is emailed to them and shown here to copy. It works once, for 7 days.</p>
+                    </div>
+
+                    <div class="pw-fields">
                         <label class="form-label" id="pw-label">
                             Password <span class="text-danger">*</span>
                         </label>
@@ -230,7 +272,7 @@
                         <p class="text-xs text-gray-400 mt-1" id="pw-hint"></p>
                     </div>
 
-                    <div>
+                    <div class="pw-fields">
                         <label class="form-label" id="pw-confirm-label">
                             Confirm Password <span class="text-danger">*</span>
                         </label>
@@ -327,7 +369,29 @@
 let editingUserId = null;
 
 // Reset password: confirm, then email the user a link to set a new password.
-function confirmReset(id, name, email) {
+function confirmReset(id, name, email, invited = false) {
+    if (invited) {
+        Swal.fire({
+            title: 'Send a new invite link?',
+            html: `<b>${name.replace(/</g, '&lt;')}</b> has not set a password yet. We'll email a new invite link to:<br>`
+                + `<span style="color:#3e60d5">${email.replace(/</g, '&lt;')}</span><br><br>`
+                + `<small>The old link stops working. The new one works once, for 7 days, and is also shown here to copy.</small>`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: '<i class="mgc_mail_send_line"></i> Send invite',
+            cancelButtonText: 'Cancel',
+            reverseButtons: true,
+            didOpen: () => {
+                document.querySelector('.swal2-confirm').style.setProperty('background-color', '#3e60d5', 'important');
+                document.querySelector('.swal2-cancel').style.setProperty('background-color', '#6c757d', 'important');
+            },
+        }).then(r => {
+            if (!r.isConfirmed) return;
+            Swal.fire({ title: 'Sending…', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            document.getElementById('reset-' + id).submit();
+        });
+        return;
+    }
     Swal.fire({
         title: 'Reset password?',
         html: `We'll email <b>${name.replace(/</g, '&lt;')}</b> a link to set a new password:<br>`
@@ -348,6 +412,20 @@ function confirmReset(id, name, email) {
         document.getElementById('reset-' + id).submit();
     });
 }
+
+// Add User: "Send an invite link" hides the password boxes; "Set a password now" needs them.
+function setPasswordMode() {
+    const field = document.getElementById('pw-mode-field');
+    const editing = editingUserId !== null;
+    field.classList.toggle('hidden', editing);
+    const invite = !editing && document.querySelector('[name="password_mode"]:checked')?.value === 'invite';
+    document.querySelectorAll('[name="password_mode"]').forEach(r => r.disabled = editing);
+    document.querySelectorAll('.pw-fields').forEach(el => el.classList.toggle('hidden', invite));
+    const pw = document.getElementById('inp-user-password'), pw2 = document.getElementById('inp-user-password-confirm');
+    pw.required = pw2.required = !editing && !invite;
+    if (invite) { pw.value = ''; pw2.value = ''; }
+}
+document.addEventListener('DOMContentLoaded', setPasswordMode);
 
 function copyResetLink(btn) {
     const input = document.getElementById('reset-url');
@@ -453,8 +531,7 @@ function editUser(id, name, email, role, landingRoute, zoneIds) {
     toggleZonesField();
 
     // Password optional on edit
-    document.getElementById('inp-user-password').removeAttribute('required');
-    document.getElementById('inp-user-password-confirm').removeAttribute('required');
+    setPasswordMode();   // editing: no invite choice, password boxes optional
     document.getElementById('pw-label').innerHTML = 'Password <span class="text-xs text-gray-400 font-normal">(leave blank to keep)</span>';
     document.getElementById('pw-confirm-label').innerHTML = 'Confirm Password';
 
@@ -479,7 +556,7 @@ function cancelUserEdit() {
     setZones([]);
     toggleZonesField();
 
-    document.getElementById('inp-user-password').setAttribute('required', true);
+    setPasswordMode();
     document.getElementById('pw-label').innerHTML = 'Password <span class="text-danger">*</span>';
     document.getElementById('pw-confirm-label').innerHTML = 'Confirm Password <span class="text-danger">*</span>';
 

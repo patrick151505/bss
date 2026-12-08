@@ -86,12 +86,99 @@
             </div>
         </div>
 
+        {{-- Kiosk menu choices --}}
+        <div class="card p-6 space-y-3">
+            <h4 class="card-title">Kiosk menu</h4>
+            <form method="POST" action="{{ route('settings.kiosks.options') }}" class="flex flex-wrap items-center justify-between gap-3">
+                @csrf
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="hidden" name="kiosk_register" value="0">
+                    <input type="checkbox" name="kiosk_register" value="1" class="form-switch text-primary"
+                           {{ $brgy->kiosk_register ? 'checked' : '' }} onchange="this.form.submit()">
+                    <span>
+                        <span class="block text-sm font-medium text-gray-800 dark:text-gray-100">Show "Register as a resident"</span>
+                        <span class="block text-xs text-gray-500 dark:text-gray-400">Turn off to stop new residents registering at the kiosk.</span>
+                    </span>
+                </label>
+            </form>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+                The menu only shows what residents can use right now: <strong>Request a document</strong> when at least one document is offered at the kiosk,
+                <strong>Join an event</strong> when an event is open for kiosk check-in today, and <strong>Register</strong> when it is on here.
+                When only one choice is left, tapping the start screen goes straight to it, with no menu.
+            </p>
+        </div>
+
+        {{-- Start screen look: welcome line + colour of the top bar and welcome panel --}}
+        <div class="card p-6 space-y-4">
+            <h4 class="card-title">Start screen look</h4>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+                The panel at the bottom of the start screen shows the city / municipal logo and the barangay logo (from Settings → Barangay Profile),
+                <strong>Touch to start</strong>, and the welcome line below. The top bar and this panel use the colour you choose here.
+            </p>
+            @php
+                $defaultWelcome = 'Welcome to Barangay ' . preg_replace('/^barangay\s+/i', '', $brgy->barangay_name ?: 'Hall') . '! Request documents, join events and more, right here.';
+                $curColor = old('kiosk_color', $brgy->kiosk_color ?? '');
+                $isPreset = array_key_exists($curColor, \App\Models\Setting::KIOSK_COLORS);
+            @endphp
+            <form method="POST" action="{{ route('settings.kiosks.welcome') }}" class="space-y-4" id="kiosk-look-form">
+                @csrf
+                <div>
+                    <label class="form-label">Welcome line</label>
+                    <input type="text" name="kiosk_welcome" maxlength="200" class="form-input w-full"
+                           value="{{ old('kiosk_welcome', $brgy->kiosk_welcome) }}" placeholder="{{ $defaultWelcome }}">
+                    <p class="text-xs text-gray-400 mt-1">Leave blank to use: <em>{{ $defaultWelcome }}</em></p>
+                    @error('kiosk_welcome')<p class="text-xs text-danger mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                <div>
+                    <label class="form-label">Colour</label>
+                    <input type="hidden" name="kiosk_color" id="kiosk-color" value="{{ $curColor }}">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach(\App\Models\Setting::KIOSK_COLORS as $hex => $label)
+                        <button type="button" data-color="{{ $hex }}" title="{{ $label }}" onclick="pickKioskColor(this.dataset.color)"
+                                class="kc-swatch inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-full border text-xs font-medium text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600">
+                            <span class="w-5 h-5 rounded-full border border-gray-300 dark:border-gray-500 inline-block" style="background: {{ $hex ?: '#ffffff' }}"></span>
+                            {{ $label }}@if($hex === '') <span class="text-gray-400">(default)</span>@endif
+                        </button>
+                        @endforeach
+                        <label class="kc-swatch kc-custom inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-full border text-xs font-medium text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-600 cursor-pointer">
+                            <input type="color" id="kiosk-color-picker" value="{{ $curColor && ! $isPreset ? $curColor : '#16803d' }}"
+                                   class="w-5 h-5 p-0 border-0 rounded-full cursor-pointer bg-transparent" oninput="pickKioskColor(this.value)">
+                            Other colour
+                        </label>
+                    </div>
+                    @error('kiosk_color')<p class="text-xs text-danger mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                {{-- Preview of the bottom panel --}}
+                <div>
+                    <label class="form-label">Preview</label>
+                    <div id="kiosk-look-preview" class="rounded-2xl p-4 flex items-center gap-4 border overflow-hidden"
+                         style="background: {{ ($first = $slides->firstWhere('is_active', true) ?? $slides->first()) ? "#64748b url('" . $first->url . "') center/cover" : 'linear-gradient(135deg, #475569, #94a3b8)' }}">
+                        <div id="kp-panel" class="flex-1 flex items-center gap-3 rounded-2xl px-4 py-3 border">
+                            <span class="flex gap-2 shrink-0">
+                                @foreach(array_filter([$brgy->municipal_logo, $brgy->logo]) as $img)
+                                <img src="{{ asset('storage/' . preg_replace('#^public/#', '', $img)) }}" alt="" class="kp-seal w-12 h-12 rounded-full bg-white object-contain border-2">
+                                @endforeach
+                            </span>
+                            <span class="flex-1 text-right">
+                                <span class="block font-extrabold uppercase tracking-wide">Touch to start</span>
+                                <span class="block text-[11px] opacity-90" id="kp-welcome">{{ $brgy->kiosk_welcome ?: $defaultWelcome }}</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn bg-primary text-white"><i class="mgc_save_line"></i> Save</button>
+            </form>
+        </div>
+
         <div class="grid lg:grid-cols-2 gap-6">
             {{-- Documents offered --}}
             <div class="card p-6 space-y-3">
                 <h4 class="card-title">Documents offered at the kiosk</h4>
                 @if($kioskTypes->isEmpty())
-                <p class="text-sm text-warning">None yet — residents will only be able to register.</p>
+                <p class="text-sm text-warning">None yet, so the kiosk menu hides <strong>Request a document</strong>.</p>
                 @else
                 <div class="flex flex-wrap gap-2">
                     @foreach($kioskTypes as $t)
@@ -184,6 +271,37 @@
 @endsection
 
 @push('inline-scripts')
+<script>
+// Start screen look: same colours as Setting::kioskTheme(), so the preview matches the kiosk.
+function kioskTheme(hex) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex || '') || hex.toLowerCase() === '#ffffff') {
+        return { bg: 'linear-gradient(135deg, rgba(255,255,255,.93), rgba(248,250,252,.9))', fg: '#0f172a', line: 'rgba(15,23,42,.12)', seal: '#e2e8f0' };
+    }
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16));
+    const mix = (c, to, t) => Math.round(c + (to - c) * t);
+    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+    const light = [mix(r, 255, .18), mix(g, 255, .18), mix(b, 255, .18)], dark = [mix(r, 0, .15), mix(g, 0, .15), mix(b, 0, .15)];
+    const lin = c => { const v = c / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+    const darkText = (.2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b)) > .45;
+    return { bg: `linear-gradient(135deg, ${rgba(dark, .9)} 0%, ${rgba([r, g, b], .86)} 55%, ${rgba(light, .88)} 100%)`,
+             fg: darkText ? '#0f172a' : '#ffffff', line: darkText ? 'rgba(15,23,42,.18)' : 'rgba(255,255,255,.35)', seal: 'rgba(255,255,255,.9)' };
+}
+function pickKioskColor(hex) {
+    document.getElementById('kiosk-color').value = hex;
+    const t = kioskTheme(hex), panel = document.getElementById('kp-panel');
+    panel.style.background = t.bg; panel.style.color = t.fg; panel.style.borderColor = t.line;
+    panel.querySelectorAll('.kp-seal').forEach(i => i.style.borderColor = t.seal);
+    const preset = Array.from(document.querySelectorAll('.kc-swatch[data-color]')).some(b => b.dataset.color.toLowerCase() === (hex || '').toLowerCase());
+    document.querySelectorAll('.kc-swatch').forEach(b => {
+        const on = b.dataset.color !== undefined ? b.dataset.color.toLowerCase() === (hex || '').toLowerCase() : !preset;
+        b.classList.toggle('ring-2', on); b.classList.toggle('ring-primary', on); b.classList.toggle('border-primary', on);
+    });
+}
+document.querySelector('#kiosk-look-form [name="kiosk_welcome"]')?.addEventListener('input', e => {
+    document.getElementById('kp-welcome').textContent = e.target.value.trim() || e.target.placeholder;
+});
+pickKioskColor(document.getElementById('kiosk-color').value);
+</script>
 <script>
 function copyUrl(btn) {
     const input = document.getElementById('kiosk-url');

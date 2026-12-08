@@ -539,6 +539,8 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('settings/kiosks',                      [\App\Http\Controllers\KioskSettingsController::class, 'index'])->name('settings.kiosks');
+    Route::post('settings/kiosks/options',             [\App\Http\Controllers\KioskSettingsController::class, 'options'])->name('settings.kiosks.options');
+    Route::post('settings/kiosks/welcome',             [\App\Http\Controllers\KioskSettingsController::class, 'welcome'])->name('settings.kiosks.welcome');
     Route::post('settings/kiosk-slides',               [\App\Http\Controllers\KioskSettingsController::class, 'slideStore'])->name('settings.kiosk-slides.store');
     Route::patch('settings/kiosk-slides/{slide}',      [\App\Http\Controllers\KioskSettingsController::class, 'slideUpdate'])->name('settings.kiosk-slides.update');
     Route::delete('settings/kiosk-slides/{slide}',     [\App\Http\Controllers\KioskSettingsController::class, 'slideDestroy'])->name('settings.kiosk-slides.destroy');

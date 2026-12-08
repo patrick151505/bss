@@ -103,6 +103,13 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+        // Invite links for new accounts (Users → Add User): the user sets their own password.
+        'invites' => [
+            'provider' => 'users',
+            'table' => 'user_invite_tokens',
+            'expire' => 7 * 24 * 60,
+            'throttle' => 0,
+        ],
     ],
 
     /*

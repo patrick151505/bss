@@ -43,9 +43,14 @@ class KioskController extends Controller
     public function home(Request $request)
     {
         $request->session()->put(Kiosk::SESSION, true);
+        $brgy = \App\Models\Setting::instance();
         return view('kiosk.screen', [
             'slides' => KioskSlide::forScreen(),
-            'brgy'   => \App\Models\Setting::instance(),
+            'brgy'   => $brgy,
+            // Menu choices: a card is left out when there is nothing behind it (no kiosk documents,
+            // Register turned off in Settings → Kiosks; events are checked live on the screen).
+            'offerDocs'     => DocumentType::active()->where('allow_kiosk', true)->exists(),
+            'offerRegister' => (bool) $brgy->kiosk_register,
             // For the "Update my details" form.
             'zones'  => \App\Models\Address::where('is_active', 1)->ordered()->get(['id', 'description', 'is_subd', 'rules_required', 'field_types']),
             'civils' => \App\Models\CivilStatus::orderBy('id')->get(['id', 'description']),
@@ -55,6 +60,9 @@ class KioskController extends Controller
     // Register: the normal registration wizard through this kiosk account's own link.
     public function register(Request $request)
     {
+        if (! \App\Models\Setting::instance()->kiosk_register) {
+            return redirect()->route('kiosk.home');   // turned off in Settings → Kiosks
+        }
         $request->session()->put(Kiosk::SESSION, true);   // registration pages show "back to kiosk"
         return redirect()->route('register.citizen', Kiosk::registrationLinkFor($request->user())->token);
     }

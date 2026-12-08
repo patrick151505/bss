@@ -1,8 +1,9 @@
+@php $invite = $request->boolean('invite') || old('invite'); @endphp
 <!DOCTYPE html>
 <html lang="en" data-mode="dark">
 
 <head>
-    @include('layouts.shared/title-meta', ['title' => "Set a new password"])
+    @include('layouts.shared/title-meta', ['title' => $invite ? 'Set up your account' : 'Set a new password'])
 
     @include('layouts.shared/head-css')
 </head>
@@ -24,8 +25,8 @@
                     </a>
 
                     <div class="text-center mb-6">
-                        <h4 class="text-lg font-semibold text-gray-800 dark:text-gray-100">Set a new password</h4>
-                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Choose a password with at least 8 characters.</p>
+                        <h4 class="text-lg font-semibold text-gray-800 dark:text-gray-100">{{ $invite ? 'Welcome! Set up your account' : 'Set a new password' }}</h4>
+                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ $invite ? 'Choose your password (at least 8 characters). You will log in with your email and this password.' : 'Choose a password with at least 8 characters.' }}</p>
                     </div>
 
                     @if($errors->any())
@@ -43,6 +44,7 @@
                     <form method="POST" action="{{ route('password.update') }}">
                         @csrf
                         <input type="hidden" name="token" value="{{ $request->route('token') }}">
+                        @if($invite)<input type="hidden" name="invite" value="1">@endif
 
                         <div class="mb-4">
                             <label class="block text-sm font-medium text-gray-600 dark:text-gray-200 mb-2" for="reset-email">Email Address</label>
@@ -69,11 +71,13 @@
                         </div>
 
                         <div class="flex justify-center mb-4">
-                            <button class="btn w-full text-white bg-primary gap-2"><i class="mgc_key_2_line"></i> Save new password</button>
+                            <button class="btn w-full text-white bg-primary gap-2"><i class="mgc_key_2_line"></i> {{ $invite ? 'Save my password' : 'Save new password' }}</button>
                         </div>
                     </form>
 
+                    @unless($invite)
                     <p class="text-gray-500 dark:text-gray-400 text-center text-sm">Remembered it? <a href="{{ route('login') }}" class="text-primary ms-1"><b>Log In</b></a></p>
+                    @endunless
                 </div>
             </div>
         </div>

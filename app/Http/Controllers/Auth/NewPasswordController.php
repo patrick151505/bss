@@ -40,24 +40,42 @@ class NewPasswordController extends Controller
         // Here we will attempt to reset the user's password. If it is successful we
         // will update the password on an actual user model and persist it to the
         // database. Otherwise we will parse the error and return the response.
-        $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function ($user) use ($request) {
-                $user->forceFill([
-                    'password' => Hash::make($request->password),
-                    'remember_token' => Str::random(60),
-                ])->save();
+        $credentials = $request->only('email', 'password', 'password_confirmation', 'token');
+        $setPassword = function ($user) use ($request) {
+            $user->forceFill([
+                'password' => Hash::make($request->password),
+                'remember_token' => Str::random(60),
+            ])->save();
 
-                event(new PasswordReset($user));
-            }
-        );
+            // A password is set now: any other open reset or invite link for this account stops working.
+            Password::broker()->deleteToken($user);
+            Password::broker('invites')->deleteToken($user);
+
+            event(new PasswordReset($user));
+        };
+
+        $status = Password::reset($credentials, $setPassword);
+
+        // Not a reset link? It may be an invite link for a new account (Users → Add User).
+        $invited = false;
+        if ($status === Password::INVALID_TOKEN) {
+            $status = Password::broker('invites')->reset($credentials, $setPassword);
+            $invited = $status === Password::PASSWORD_RESET;
+        }
+
+        if ($invited && ($user = \App\Models\User::where('email', $request->email)->first())) {
+            \App\Models\ActivityLog::record('updated', 'user', $user->id, "{$user->name} set their password from the invite link");
+            return redirect()->route('login')->with('status', 'Your password is set. You can log in now.');
+        }
 
         // If the password was successfully reset, we will redirect the user back to
         // the application's home authenticated view. If there is an error we can
         // redirect them back to where they came from with their error message.
         return $status == Password::PASSWORD_RESET
                     ? redirect()->route('login')->with('status', __($status))
-                    : back()->withInput($request->only('email'))
-                            ->withErrors(['email' => __($status)]);
+                    : back()->withInput($request->only('email', 'invite'))
+                            ->withErrors(['email' => $request->boolean('invite') && $status === Password::INVALID_TOKEN
+                                ? 'This invite link has expired or was already used. Ask your administrator to send a new one.'
+                                : __($status)]);
     }
 }

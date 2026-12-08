@@ -28,8 +28,48 @@ class KioskSettingsController extends Controller
             'accounts'   => \App\Models\User::permission('kiosk.use')->with('roles')->orderBy('name')->get()
                                 ->reject(fn($u) => $u->hasRole('Super Admin'))->values(),
             'slides'     => KioskSlide::orderBy('sort_order')->orderBy('id')->get(),
+            'brgy'       => \App\Models\Setting::instance(),
             'kioskTypes' => DocumentType::active()->where('allow_kiosk', true)->orderBy('name')->get(['id', 'name', 'fee', 'is_paid']),
         ]);
+    }
+
+    /** Show or hide "Register as a resident" on the kiosk menu. */
+    public function options(Request $request)
+    {
+        $on = $request->boolean('kiosk_register');
+        \App\Models\Setting::instance()->update(['kiosk_register' => $on]);
+        ActivityLog::record('updated', 'settings', 1, 'Kiosk menu: Register as a resident turned ' . ($on ? 'on' : 'off'));
+
+        return back()->with('success', 'Register as a resident is now ' . ($on ? 'shown' : 'hidden') . ' on the kiosk.');
+    }
+
+    /**
+     * Start screen look: the welcome line under "Touch to start" (blank = the standard line) and
+     * the colour of the top bar and welcome panel (blank = white).
+     */
+    public function welcome(Request $request)
+    {
+        $data = $request->validate([
+            'kiosk_welcome' => 'nullable|string|max:200',
+            'kiosk_color'   => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ], [
+            'kiosk_welcome.max'   => 'The welcome message must be 200 characters or fewer.',
+            'kiosk_color.regex'   => 'Choose a colour from the list or the colour picker.',
+        ]);
+        $text  = trim(preg_replace('/\s+/u', ' ', (string) ($data['kiosk_welcome'] ?? ''))) ?: null;
+        $color = ! empty($data['kiosk_color']) ? strtolower($data['kiosk_color']) : null;
+        if ($color === '#ffffff') $color = null;
+
+        $settings = \App\Models\Setting::instance();
+        $old = $settings->only(['kiosk_welcome', 'kiosk_color']);
+        $settings->update(['kiosk_welcome' => $text, 'kiosk_color' => $color]);
+
+        $changes = [];
+        if ($old['kiosk_welcome'] !== $text) $changes[] = 'welcome message ' . ($text ? "set to \"{$text}\"" : 'set back to the standard line');
+        if ($old['kiosk_color'] !== $color) $changes[] = 'colour set to ' . ($color ? (\App\Models\Setting::KIOSK_COLORS[$color] ?? $color) : 'White');
+        if ($changes) ActivityLog::record('updated', 'settings', 1, 'Kiosk start screen: ' . implode('; ', $changes));
+
+        return back()->with('success', 'Kiosk start screen saved.');
     }
 
     // ── Start screen pictures ──────────────────────────────────────────────

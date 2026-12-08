@@ -2,6 +2,9 @@
     $logo  = $brgy->logo ? asset('storage/' . preg_replace('#^public/#', '', $brgy->logo)) : null;
     $bName = $brgy->barangay_name ? 'Barangay ' . preg_replace('/^barangay\s+/i', '', $brgy->barangay_name) : 'Barangay Hall';
     $place = collect([$brgy->municipality, $brgy->province])->filter()->implode(', ');
+    // Start screen welcome panel: city / municipal seal, barangay seal, a welcome line.
+    $munLogo = $brgy->municipal_logo ? asset('storage/' . preg_replace('#^public/#', '', $brgy->municipal_logo)) : null;
+    $welcome = $brgy->kiosk_welcome ?: "Welcome to {$bName}! Request documents, join events and more, right here.";
 @endphp
 <!DOCTYPE html>
 <html lang="en" data-mode="light">
@@ -108,8 +111,6 @@
         .k-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
         .k-slide.on { opacity: 1; }
         .k-slide img { width: 100%; height: 100%; object-fit: cover; }
-        .k-slide.on img { animation: k-zoom 9s ease-out forwards; }
-        @keyframes k-zoom { from { transform: scale(1); } to { transform: scale(1.07); } }
         .k-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,18,32,.55) 0%, rgba(11,18,32,0) 22%, rgba(11,18,32,0) 45%, rgba(11,18,32,.88) 100%); }
         .k-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; text-align: center; padding: 2rem;
                    background: linear-gradient(125deg, #1d4ed8, #4338ca, #0f766e, #1d4ed8); background-size: 300% 300%; animation: k-mesh 18s ease infinite; }
@@ -125,35 +126,52 @@
         .k-empty h1 { color: #fff; font-size: clamp(2.4rem, 5.5vw, 4rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
         .k-empty p { font-size: 1.35rem; opacity: .85; }
 
-        .k-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem; }
-        .k-glass { display: flex; align-items: center; gap: .85rem; padding: .6rem 1.1rem .6rem .6rem; border-radius: 1.25rem; color: #fff;
-                   background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-        .k-glass img { width: 3rem; height: 3rem; object-fit: contain; border-radius: .85rem; background: #fff; }
-        .k-glass b { display: block; font-size: 1.15rem; font-weight: 800; line-height: 1.2; }
-        .k-glass small { display: block; font-size: .9rem; opacity: .8; }
-        .k-clock { padding: .6rem 1.2rem; text-align: right; display: block; }
-        .k-clock b { font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+        /* Header: one green glass bar, like the welcome panel: seal + barangay on the left, time and date on the right */
+        .k-top { position: relative; z-index: 2; padding: 1.25rem 1.5rem 0; }
+        .k-topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: clamp(.6rem, 1.3vw, .9rem) clamp(1rem, 2.6vw, 1.8rem) clamp(.6rem, 1.3vw, .9rem) clamp(.6rem, 1.3vw, .9rem); border-radius: clamp(1.1rem, 2.4vw, 1.75rem); color: var(--kp-fg);
+                    background: var(--kp-bg); text-shadow: var(--kp-tshadow);
+                    border: 1px solid var(--kp-line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+                    box-shadow: 0 18px 40px -18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.25); }
+        .k-topbrand { display: flex; align-items: center; gap: clamp(.7rem, 1.8vw, 1.2rem); min-width: 0; }
+        .k-topbrand img { width: clamp(3.2rem, 7vw, 5.2rem); height: clamp(3.2rem, 7vw, 5.2rem); flex-shrink: 0; object-fit: contain; border-radius: 50%; background: #fff; padding: .12rem;
+                          border: 2px solid var(--kp-seal); box-shadow: 0 6px 14px -6px rgba(0,0,0,.5); }
+        .k-topbrand > div { min-width: 0; }
+        .k-topbrand b { display: block; font-size: clamp(1.2rem, 2.7vw, 2rem); font-weight: 800; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .k-topbrand small { display: block; font-size: clamp(.85rem, 1.6vw, 1.2rem); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .k-clock { flex-shrink: 0; display: flex; align-items: center; gap: 1rem; padding-left: clamp(1rem, 2.4vw, 1.8rem); border-left: 1px solid var(--kp-line); text-align: right; }
+        .k-clock b { display: block; font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+        .k-clock small { display: block; font-size: clamp(.8rem, 1.5vw, 1.1rem); opacity: .85; margin-top: .25rem; white-space: nowrap; }
 
-        .k-bottom { position: relative; z-index: 2; margin-top: auto; padding: 0 2rem 2.5rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; }
-        .k-segs { display: flex; gap: .45rem; margin-bottom: 1rem; }
+        .k-bottom { position: relative; z-index: 2; margin-top: auto; padding: 0 2rem 2.5rem; display: flex; flex-direction: column; align-items: stretch; gap: 1.25rem; }
+        .k-bottom > .k-welcome { width: 100%; max-width: 980px; align-self: center; }
+        .k-segs { display: flex; justify-content: center; gap: .45rem; margin-bottom: 1rem; }
         .k-segs span { width: 3rem; height: .3rem; border-radius: 99px; background: rgba(255,255,255,.3); overflow: hidden; }
         .k-segs span i { display: block; height: 100%; width: 0; background: #fff; border-radius: 99px; }
         .k-segs span.past i { width: 100%; }
         .k-segs span.on i { animation: k-seg 7s linear forwards; }
         @keyframes k-seg { to { width: 100%; } }
         .k-caption { font-size: clamp(1.6rem, 3.2vw, 2.6rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; max-width: 22ch; text-shadow: 0 2px 20px rgba(0,0,0,.45); }
-        .k-tap { position: relative; flex-shrink: 0; display: inline-flex; align-items: center; gap: 1rem; padding: .85rem 2rem .85rem .85rem; border-radius: 999px;
-                 background: #fff; color: var(--ink); box-shadow: 0 24px 50px -16px rgba(0,0,0,.6); }
-        .k-tap::before, .k-tap::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(255,255,255,.7); animation: k-ring 2.4s ease-out infinite; }
-        .k-tap::after { animation-delay: 1.2s; }
-        @keyframes k-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.25, 1.6); opacity: 0; } }
-        .k-tap .k-tapico { width: 4rem; height: 4rem; border-radius: 999px; display: flex; align-items: center; justify-content: center;
-                           background: linear-gradient(135deg, var(--blue), var(--indigo)); color: #fff; font-size: 2rem; }
-        .k-tap b { font-size: 1.6rem; font-weight: 800; letter-spacing: -.01em; }
-        .k-tap .k-fil { font-size: .95rem; color: var(--muted); opacity: 1; }
+        /* Welcome panel: green glass box with the two seals and Touch to start */
+        .k-welcome { position: relative; display: flex; align-items: center; gap: clamp(.9rem, 3vw, 1.75rem); padding: clamp(1rem, 2.6vw, 1.5rem) clamp(1.1rem, 3.4vw, 2rem); border-radius: 1.75rem; color: var(--kp-fg); text-shadow: var(--kp-tshadow);
+                     background: var(--kp-bg);
+                     border: 1px solid var(--kp-line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+                     box-shadow: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.25); overflow: hidden; }
+        .k-welcome::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+                             background: radial-gradient(120% 90% at 85% 0%, var(--kp-glow), transparent 55%), radial-gradient(80% 80% at 0% 100%, rgba(0,0,0,.12), transparent 60%); }
+        .k-welcome > * { position: relative; }
+        .k-seals { display: flex; gap: clamp(.5rem, 1.6vw, 1rem); flex-shrink: 0; }
+        .k-seals img { width: clamp(3.6rem, 12vw, 7.5rem); height: clamp(3.6rem, 12vw, 7.5rem); border-radius: 50%; object-fit: contain; background: #fff; padding: .2rem;
+                       border: 3px solid var(--kp-seal); box-shadow: 0 10px 24px -8px rgba(0,0,0,.5); }
+        .k-welcome-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+        .k-welcome-text .k-hand { font-size: 3rem; line-height: 1; margin-bottom: .35rem; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); animation: k-tapme 1.6s ease-in-out infinite; }
+        @keyframes k-tapme { 0%, 100% { transform: translateY(0) scale(1); } 40% { transform: translateY(.45rem) scale(.92); } 55% { transform: translateY(.45rem) scale(.92); } }
+        .k-welcome-text b { font-size: clamp(1.3rem, 4.4vw, 2.6rem); font-weight: 800; letter-spacing: .02em; text-transform: uppercase; line-height: 1.05; white-space: nowrap; }
+        .k-welcome-text .k-fil { font-size: 1rem; opacity: .9; margin-top: .2rem; }
+        .k-welcome-text p { font-size: clamp(.8rem, 1.9vw, 1.1rem); line-height: 1.45; opacity: .95; margin-top: .6rem; max-width: 44ch; }
 
         /* ── 2. Menu ── */
         .k-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+        .k-choices[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .k-choice { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; padding: 2.25rem; border-radius: 2rem;
                     color: #fff; text-align: left; min-height: 23rem; cursor: pointer; border: 0; transition: transform .15s var(--ease); }
         .k-choice:active { transform: scale(.985); }
@@ -423,7 +441,7 @@
             .k-stepnav li:not(.cur) .k-steplbl { display: none; }
             .k-stepnav li:not(.cur) { padding: .35rem; }
             .k-title { font-size: 2.2rem; }
-            .k-choices { grid-template-columns: 1fr; gap: 1.1rem; margin-top: 1.5rem; }
+            .k-choices, .k-choices[data-count] { grid-template-columns: 1fr; gap: 1.1rem; margin-top: 1.5rem; }
             /* Three choices: compact rows (icon · title · arrow) so all fit without scrolling. */
             .k-choice { min-height: 0; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.25rem; padding: 1.75rem; }
             .k-choice h2 { margin: 0; font-size: 1.9rem; }
@@ -452,8 +470,7 @@
             .k-next div { display: flex; gap: 1rem; align-items: center; }
             .k-next i { margin: 0; flex-shrink: 0; }
             .k-done-btn { width: 100%; }
-            .k-bottom { flex-direction: column; align-items: stretch; gap: 1.75rem; padding: 0 1.5rem 2.5rem; }
-            .k-tap { align-self: center; }
+            .k-bottom { gap: 1.25rem; padding: 0 1.5rem 2.5rem; }
         }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -486,18 +503,24 @@
             .k-sub { font-size: 1rem; }
 
             /* Start screen */
-            .k-top { padding: .75rem; gap: .5rem; }
-            .k-glass { padding: .45rem .75rem .45rem .45rem; gap: .6rem; border-radius: 1rem; min-width: 0; }
-            .k-glass img { width: 2.4rem; height: 2.4rem; }
-            .k-glass b { font-size: .95rem; }
-            .k-glass small { font-size: .78rem; }
-            .k-clock { padding: .45rem .8rem; flex-shrink: 0; }
-            .k-clock b { font-size: 1.35rem; white-space: nowrap; }
+            .k-top { padding: .75rem .75rem 0; }
+            .k-topbar { padding: .45rem .8rem .45rem .45rem; gap: .6rem; border-radius: 1.1rem; }
+            .k-topbrand { gap: .55rem; }
+            .k-topbrand img { width: 2.4rem; height: 2.4rem; }
+            .k-topbrand b { font-size: .95rem; }
+            .k-topbrand small { font-size: .75rem; }
+            .k-clock { padding-left: .7rem; }
+            .k-clock b { font-size: 1.3rem; }
+            .k-clock small { font-size: .7rem; }
             .k-caption { font-size: 1.45rem; }
             .k-bottom { padding: 0 1rem 1.5rem; gap: 1.1rem; }
-            .k-tap { padding: .6rem 1.4rem .6rem .6rem; }
-            .k-tap .k-tapico { width: 3.2rem; height: 3.2rem; font-size: 1.6rem; }
-            .k-tap b { font-size: 1.3rem; }
+            .k-welcome { gap: .9rem; padding: 1rem 1.1rem; border-radius: 1.3rem; }
+            .k-seals { gap: .5rem; }
+            .k-seals img { width: 3.6rem; height: 3.6rem; border-width: 2px; }
+            .k-welcome-text .k-hand { font-size: 2rem; }
+            .k-welcome-text b { font-size: 1.3rem; }
+            .k-welcome-text .k-fil { font-size: .8rem; }
+            .k-welcome-text p { font-size: .8rem; margin-top: .35rem; }
             .k-seal { width: 7.5rem; height: 7.5rem; }
             .k-empty h1 { font-size: 2rem; }
             .k-empty p { font-size: 1.1rem; }
@@ -624,9 +647,16 @@
             .k-body { padding: .75rem .75rem 1rem; }
             .k-title { font-size: 1.45rem; }
             .k-sub, .k-tips { display: none; }
-            .k-top { padding: .6rem .75rem; }
-            .k-bottom { padding: 0 1rem 1rem; }
+            .k-top { padding: .5rem .75rem 0; }
+            .k-topbar { padding: .3rem .7rem .3rem .3rem; }
+            .k-topbrand img { width: 2rem; height: 2rem; }
+            .k-topbrand small, .k-clock small { display: none; }
+            .k-bottom { padding: 0 1rem 1rem; gap: .6rem; }
             .k-caption { font-size: 1.3rem; }
+            .k-welcome { padding: .6rem 1rem; gap: .8rem; }
+            .k-seals img { width: 3rem; height: 3rem; }
+            .k-welcome-text .k-hand, .k-welcome-text p { display: none; }
+            .k-welcome-text b { font-size: 1.2rem; }
             .k-seal { width: 5.5rem; height: 5.5rem; }
             /* Menu: three short cards side by side */
             .k-choices { gap: .75rem; margin-top: .75rem; }
@@ -676,7 +706,7 @@
 </div>
 
 {{-- 1. Start screen: picture carousel, tap anywhere to start --}}
-<section id="s-attract" class="k-screen k-attract">
+<section id="s-attract" class="k-screen k-attract" style="@foreach($brgy->kioskTheme() as $k => $v){{ $k }}: {{ $v }}; @endforeach">
     @forelse($slides as $i => $s)
     <div class="k-slide {{ $i === 0 ? 'on' : '' }}" data-caption="{{ $s->caption }}">
         <img src="{{ $s->url }}" alt="">
@@ -691,11 +721,13 @@
     <div class="k-shade"></div>
 
     <div class="k-top">
-        <div class="k-glass">
-            @if($logo)<img src="{{ $logo }}" alt="">@endif
-            <div><b>{{ $bName }}</b>@if($place)<small>{{ $place }}</small>@endif</div>
+        <div class="k-topbar">
+            <div class="k-topbrand">
+                @if($logo)<img src="{{ $logo }}" alt="">@endif
+                <div><b>{{ $bName }}</b>@if($place)<small>{{ $place }}</small>@endif</div>
+            </div>
+            <div class="k-clock"><div><b id="clock-time">--:--</b><small id="clock-date"></small></div></div>
         </div>
-        <div class="k-glass k-clock"><b id="clock-time">--:--</b><small id="clock-date"></small></div>
     </div>
 
     <div class="k-bottom">
@@ -705,9 +737,20 @@
             @endif
             <div class="k-caption" id="slide-caption">{{ $slides->first()?->caption ?: ($slides->isEmpty() ? 'Self-service kiosk' : '') }}</div>
         </div>
-        <div class="k-tap">
-            <span class="k-tapico"><i class="mgc_finger_tap_line"></i></span>
-            <span><b>Tap to start</b><span class="k-fil">Pindutin para magsimula</span></span>
+        {{-- Welcome panel: the two seals, Touch to start, and the welcome line (Settings → Kiosks). --}}
+        <div class="k-welcome">
+            @if($munLogo || $logo)
+            <div class="k-seals">
+                @if($munLogo)<img src="{{ $munLogo }}" alt="">@endif
+                @if($logo)<img src="{{ $logo }}" alt="">@endif
+            </div>
+            @endif
+            <div class="k-welcome-text">
+                <span class="k-hand"><i class="mgc_finger_tap_fill"></i></span>
+                <b>Touch to start</b>
+                <span class="k-fil">Pindutin para magsimula</span>
+                <p>{{ $welcome }}</p>
+            </div>
         </div>
     </div>
 </section>
@@ -718,15 +761,18 @@
     <div class="k-body"><div class="k-wrap">
         <span class="k-eyebrow" id="greet">Welcome</span>
         <h1 class="k-title">What would you like to do?<span class="k-fil">Ano ang nais mong gawin?</span></h1>
-        <div class="k-choices">
-            <button type="button" class="k-choice k-choice-doc" onclick="K.start('docs')">
+        <div class="k-choices" id="menu-choices">
+            @if($offerDocs)
+            <button type="button" class="k-choice k-choice-doc" data-choice="docs" onclick="K.start('docs')">
                 <i class="k-ghost mgc_file_certificate_line"></i>
                 <span class="k-ico"><i class="mgc_file_certificate_line"></i></span>
                 <h2>Request a document<span class="k-fil">Humiling ng dokumento</span></h2>
                 <p>Barangay clearance, certificates and more. Have your Barangay ID ready.</p>
                 <span class="k-cta"><span>Scan my ID</span><span class="k-arrow"><i class="mgc_arrow_right_line"></i></span></span>
             </button>
-            <button type="button" class="k-choice k-choice-evt" onclick="K.start('events')">
+            @endif
+            {{-- Shown only while an event is open for kiosk check-in (see showTodayEvents). --}}
+            <button type="button" class="k-choice k-choice-evt k-hide" data-choice="events" onclick="K.start('events')">
                 <i class="k-ghost mgc_calendar_line"></i>
                 <span class="k-ico"><i class="mgc_calendar_line"></i></span>
                 <h2>Join an event<span class="k-fil">Sumali sa event</span></h2>
@@ -734,13 +780,15 @@
                 <span class="k-evtoday k-hide" id="menu-evt"></span>
                 <span class="k-cta"><span>Scan my ID</span><span class="k-arrow"><i class="mgc_arrow_right_line"></i></span></span>
             </button>
-            <button type="button" class="k-choice k-choice-reg" onclick="K.register()">
+            @if($offerRegister)
+            <button type="button" class="k-choice k-choice-reg" data-choice="register" onclick="K.register()">
                 <i class="k-ghost mgc_user_add_line"></i>
                 <span class="k-ico"><i class="mgc_user_add_line"></i></span>
                 <h2>Register as a resident<span class="k-fil">Magparehistro bilang residente</span></h2>
                 <p>New to the barangay or not yet listed? Fill in the form — staff will approve it.</p>
                 <span class="k-cta"><span>Start registration</span><span class="k-arrow"><i class="mgc_arrow_right_line"></i></span></span>
             </button>
+            @endif
         </div>
     </div></div>
 </section>
@@ -1140,6 +1188,31 @@ const K = (() => {
         const chip = $('menu-evt');
         chip.textContent = list.length === 1 ? 'Today: ' + list[0].title : list.length > 1 ? `Today: ${list.length} events` : '';
         chip.classList.toggle('k-hide', !list.length);
+        // No event open for check-in → no "Join an event" card.
+        document.querySelector('[data-choice="events"]').classList.toggle('k-hide', !list.length);
+        layoutChoices();
+    }
+
+    // ── Menu choices ──
+    // Only what can be used right now is on the menu: documents (if any are offered at the
+    // kiosk), events (if one is open today) and Register (if on in Settings → Kiosks).
+    function choices() {
+        return Array.from(document.querySelectorAll('[data-choice]'))
+            .filter(b => !b.classList.contains('k-hide')).map(b => b.dataset.choice);
+    }
+    function layoutChoices() { $('menu-choices').dataset.count = choices().length; }
+    // With a single choice there is nothing to pick: go straight to it.
+    function onlyChoice() { const c = choices(); return c.length === 1 ? c[0] : null; }
+    function openChoice(c) { if (c === 'register') register(); else start(c); }
+    async function openMenu() {
+        if (todayEvents === null) await loadEvents();
+        const c = choices();
+        if (c.length === 1) { openChoice(c[0]); return; }
+        if (!c.length) {
+            msg('Not available right now', 'There is nothing to do at this kiosk at the moment. Please ask the staff. · Magtanong po sa staff.');
+            return;
+        }
+        go('menu');
     }
     function start(m) { setMode(m); go('scan'); }
     // After an event check-in: straight back to "Scan your ID" for the next person in line.
@@ -1177,7 +1250,10 @@ const K = (() => {
         if (Date.now() - LOADED > 30 * 60 * 1000 && navigator.onLine) { location.reload(); return; }
         go('attract');
     }
-    $('s-attract').addEventListener('click', () => go('menu'));
+    $('s-attract').addEventListener('click', openMenu);
+    loadEvents();
+    // Keep "Join an event" up to date while the kiosk waits on the start screen.
+    setInterval(() => { if (screen === 'attract' && navigator.onLine) loadEvents(); }, 60 * 1000);
     function greet() {
         const h = new Date().getHours();
         $('greet').textContent = h < 12 ? 'Good morning · Magandang umaga' : h < 18 ? 'Good afternoon · Magandang hapon' : 'Good evening · Magandang gabi';
@@ -1403,6 +1479,8 @@ const K = (() => {
         camClose();
         clearInterval(doneTimer);
         hideMsg();
+        // Scanned on the start screen or menu: an events-only kiosk checks in.
+        if (['attract', 'menu'].includes(screen) && onlyChoice() === 'events') setMode('events');
         go('scan');
         busy = true;
         $('scan-msg').innerHTML = '<div class="k-status wait"><span class="k-spin"></span> Checking your ID…</div>';
@@ -1722,6 +1800,7 @@ const K = (() => {
     // Back buttons in the app bar.
     document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
         const to = b.dataset.back;
+        if (to === 'menu' && onlyChoice()) { home(); return; }   // no menu to go back to
         if (to === 'details' && mode === 'events') { st = {}; go('scan'); return; }
         if (to === 'scan') { st = {}; }
         go(to);

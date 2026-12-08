@@ -34,7 +34,11 @@ class UserController extends Controller
         $zones = \App\Models\Address::withoutGlobalScope(\App\Support\ZoneAccess::SCOPE)
             ->ordered()->get(['id', 'description', 'is_active']);
 
-        return view('users.index', compact('users', 'roles', 'landingRoutes', 'rolePermissions', 'canAssignRoles', 'roleGiver', 'zones'));
+        // Accounts made with an invite link that have not set their password yet.
+        $invited = \Illuminate\Support\Facades\DB::table('user_invite_tokens')->pluck('created_at', 'email')
+            ->map(fn ($at) => \Carbon\Carbon::parse($at)->addMinutes((int) config('auth.passwords.invites.expire'))->isPast() ? 'expired' : 'pending');
+
+        return view('users.index', compact('users', 'roles', 'landingRoutes', 'rolePermissions', 'canAssignRoles', 'roleGiver', 'zones', 'invited'));
     }
 
     /** Only the Super Admin may give, change or remove a user's role. */
@@ -71,7 +75,9 @@ class UserController extends Controller
         $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
-            'password' => 'required|string|min:8|confirmed',
+            // "invite": no password now; the user gets a link to set their own.
+            'password_mode' => 'nullable|in:set,invite',
+            'password' => 'exclude_if:password_mode,invite|required|string|min:8|confirmed',
             'role'     => 'nullable|exists:roles,name',
             'landing_route' => [
                 'nullable',
@@ -83,7 +89,8 @@ class UserController extends Controller
         $user = User::create([
             'name'          => $request->name,
             'email'         => $request->email,
-            'password'      => Hash::make($request->password),
+            // An invited user can't log in until they set their own password from the link.
+            'password'      => Hash::make($request->input('password_mode') === 'invite' ? \Illuminate\Support\Str::random(40) : $request->password),
             'landing_route' => $request->landing_route ?: null,
         ]);
 
@@ -97,8 +104,43 @@ class UserController extends Controller
             ? (array) $request->input('zones', [])
             : (\App\Support\ZoneAccess::ids() ?? []));
 
-        return back()->with('success', "User \"{$user->name}\" created."
-            . ($this->canAssignRoles() ? '' : ' Ask the Super Admin to give this user a role.'));
+        $roleNote = $this->canAssignRoles() ? '' : ' Ask the Super Admin to give this user a role.';
+
+        if ($request->input('password_mode') === 'invite') {
+            return $this->sendInvite($user, "User \"{$user->name}\" created.{$roleNote}");
+        }
+
+        return back()->with('success', "User \"{$user->name}\" created.{$roleNote}");
+    }
+
+    /**
+     * Email a new account its invite link (7 days, works once) and show the link to the admin
+     * too, to send another way (chat, text). If the email can't be sent, the link is still shown.
+     */
+    private function sendInvite(User $user, string $intro = '')
+    {
+        $token = \Illuminate\Support\Facades\Password::broker('invites')->createToken($user);
+        $url   = \App\Notifications\ResetPasswordLink::urlFor($user, $token, true);
+
+        $emailed = true;
+        try {
+            $user->notify(new \App\Notifications\ResetPasswordLink($token, auth()->user()->name, true));
+        } catch (\Throwable $e) {
+            report($e);
+            $emailed = false;
+        }
+
+        \App\Models\ActivityLog::record('updated', 'user', $user->id,
+            "Invite link made for {$user->name}" . ($emailed ? " and emailed to {$user->email}" : ' (email could not be sent)'));
+
+        return back()->with('invite_link', [
+            'intro'   => trim($intro),
+            'name'    => $user->name,
+            'email'   => $user->email,
+            'url'     => $url,
+            'emailed' => $emailed,
+            'lasts'   => \App\Notifications\ResetPasswordLink::lifetime(true),
+        ]);
     }
 
     public function update(Request $request, User $user)
@@ -197,6 +239,11 @@ class UserController extends Controller
     {
         if ($user->hasRole(self::ROLE_GIVER) && ! $this->canAssignRoles()) {
             abort(403, 'Only a Super Admin can reset a Super Admin account.');
+        }
+
+        // Still hasn't set a password from their invite: send a fresh invite instead.
+        if (\Illuminate\Support\Facades\DB::table('user_invite_tokens')->where('email', $user->email)->exists()) {
+            return $this->sendInvite($user);
         }
 
         $token = \Illuminate\Support\Facades\Password::broker()->createToken($user);
