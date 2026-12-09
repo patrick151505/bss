@@ -104,7 +104,9 @@ class CitizenId extends Model
             'municipality'    => $setting->municipality ?? '',
             'province'        => $setting->province ?? '',
             'captain'         => $setting->captain_name ?? '—',
-            'captain_pos'     => 'Barangay Captain',
+            'captain_pos'     => $setting->captain_position ?: 'Barangay Captain',
+            // Captain's e-signature from Settings, sized to the item's width on the card.
+            'captain_signature' => self::captainSignatureImg($setting),
             'ic_name'         => $c->ic_fullname ?? '—',
             'ic_contact'      => $c->ic_contact ?? '—',
             'ic_relationship' => $c->ic_relationship ?? '—',
@@ -120,6 +122,18 @@ class CitizenId extends Model
         + \App\Support\CitizenCustomFields::placeholders($c, $dateFormat)
         // Each date also as {{tag_short}} / {{tag_long}}, for items set to their own date format in the designer.
         + self::dateVariants(self::rawDates($c, $dateIssued, $validUntil));
+    }
+
+    /** The captain's uploaded signature as an <img> that fills its box width; empty when none is set. */
+    public static function captainSignatureImg(?Setting $setting = null): string
+    {
+        $path = ($setting ?? Setting::instance())->captain_signature;
+        if (! $path) {
+            return '';
+        }
+
+        return '<img src="' . e(asset('storage/' . str_replace('public/', '', $path))) . '"'
+             . ' style="display:block;width:100%;height:auto;object-fit:contain;" alt="Captain signature">';
     }
 
     /** Tags on the card that hold a date (built-in ones and date fields added in Citizen Fields). */

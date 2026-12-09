@@ -1015,10 +1015,22 @@ document.querySelectorAll('.move').forEach(function(btn) {
 // ── Height controller ─────────────────────────────────────────
 document.querySelectorAll('.resize').forEach(function(btn) {
     btn.addEventListener('click', function() {
+        var dir  = this.dataset.dir;
+        // Template ID: the signature fills the box set in the designer, so
+        // grow / shrink the box itself (keeping its shape).
+        var box = getSigOverlay();
+        if (box && box.style.height) {
+            var bw = parseFloat(box.style.width)  || box.offsetWidth;
+            var bh = parseFloat(box.style.height) || box.offsetHeight;
+            var f  = dir === 'up' ? 1.05 : 0.95;
+            if (dir === 'down' && bh * f < 8) return;
+            box.style.width  = (bw * f).toFixed(1) + 'px';
+            box.style.height = (bh * f).toFixed(1) + 'px';
+            return;
+        }
         var img = getSigImgInner();
         if (!img) return;
         var h    = parseInt(img.style.height) || 22;
-        var dir  = this.dataset.dir;
         if (dir === 'up')   h += 1;
         if (dir === 'down') h  = Math.max(8, h - 1);
         img.style.height = h + 'px';

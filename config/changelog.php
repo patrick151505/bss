@@ -19,6 +19,19 @@
 return [
 
     [
+        'version' => '3.14',
+        'date'    => '2026-12-09',
+        'title'   => 'Logins in the live activity feed, captain e-signature on IDs',
+        'summary' => 'The Live Activity Feed now shows who logged in and out, and failed or blocked login attempts, with tabs to see everything, only record changes, or only logins.',
+        'changes' => [
+            ['type' => 'improved', 'module' => 'System', 'text' => 'Live Activity Feed (Activity dashboard): logins now appear next to record changes, showing who logged in or out, failed logins, lockouts and attempts on blocked accounts, with the device and IP address. Tabs switch between All, Activity and Logins (the choice is remembered), and View all on the Logins tab opens Login History. Only users who can see Login History see logins here. Hovering over the time shows the exact date and time.'],
+            ['type' => 'new', 'module' => 'Barangay ID', 'text' => 'Captain e-signature on the ID: add it from the Barangay list in the ID designer and the captain’s signature uploaded in Settings prints on every ID, sized to the box you draw.'],
+            ['type' => 'fixed', 'module' => 'Barangay ID', 'text' => 'Signature Height on the ID print page now makes the citizen’s signature bigger or smaller on designed IDs; before, the up button shrank it and it could not grow.'],
+            ['type' => 'fixed', 'module' => 'Barangay ID', 'text' => 'The Captain title on the ID now uses the position set in Settings instead of always saying Barangay Captain.'],
+        ],
+    ],
+
+    [
         'version' => '3.13',
         'date'    => '2026-12-08',
         'title'   => 'Date format on the Barangay ID',

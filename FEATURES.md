@@ -164,6 +164,7 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - **Sign with pen** on the print page: the citizen signs in a pad on screen with a signature pad, pen tablet (pen pressure gives a natural line), touchscreen or mouse. Black or blue ink, thickness, undo and clear. The signature is saved as a clean transparent image trimmed to the ink and placed on the card, same as an uploaded signature.
 - **Print setup** on the print page: *ID card printer* prints each side on its own CR80 card page (3.375 × 2.125 in, no margins); *Plain paper* prints at actual size on A4/Letter with cut lines. Front + back, front only or back only (for single-sided card printers). **Fine-tune fit** moves the card left/right and up/down in mm and adjusts the size in %, remembered on that computer.
 - Upload or remove each citizen's signature for the card.
+- **Captain e-signature** in the ID designer (Barangay list): prints the captain's signature uploaded in Settings, sized to the item's width.
 - **ID Template Designer**: upload front and back backgrounds and arrange where each detail appears, with a live preview using a real citizen. Printing follows the saved design exactly.
 - Advanced styling options in the designer are limited to the Super Admin.
 - **Fonts**: paste Google Fonts links (the link, `<link>` code or `@import` line) in the designer's Fonts box, then pick a font per text item (Google fonts or standard ones such as Arial, Georgia, Times New Roman). Only fonts.googleapis.com links are kept. The printed ID loads the same fonts and waits for them before printing; the printing computer needs internet.
@@ -448,7 +449,7 @@ The sidebar, buttons and the citizen activity pop-up only show what the role all
 - Event eligibility (areas, age, gender, senior/PWD/solo parent/voter, tags) and bulk attendance.
 - Inventory releases with printed slips, rentals with deposits and returns, and a reservation calendar (for example the ambulance) that blocks double booking.
 - Users and Roles management with custom roles and a per-user start page.
-- Activity dashboard and activity logs.
+- Activity dashboard and activity logs. The dashboard's **Live Activity Feed** also lists logins (logged in / out, failed, locked out, blocked account, with device and IP) for users who can see Login History, with **All / Activity / Logins** tabs; View all on Logins opens Login History.
 - Zones and Addresses, and the officials list in Settings.
 - Detailed demographics (voters by zone and age group, households and families).
 - CSV and PDF exports for citizens, birthdays, households (CSV) and raffle winners.

@@ -20,7 +20,7 @@ $fieldGroups = [
     'Sector'      => [['sectors','All sectors'],['pwd','PWD'],['solo_parent','Solo parent'],['senior','Senior citizen']],
     'Contact'     => [['address','Address'],['contact','Contact #']],
     'Emergency'   => [['ic_name','IC name'],['ic_relationship','IC relationship'],['ic_contact','IC contact'],['ic_address','IC address']],
-    'Barangay'    => [['brgy_name','Barangay'],['municipality','Municipality'],['province','Province'],['captain','Captain'],['captain_pos','Captain title']],
+    'Barangay'    => [['brgy_name','Barangay'],['municipality','Municipality'],['province','Province'],['captain','Captain'],['captain_pos','Captain title'],['captain_signature','Captain e-signature']],
 ];
 // Fields the barangay added to citizens (Settings → Citizen Fields).
 $citizenCustom = \App\Support\CitizenCustomFields::all();
@@ -39,6 +39,9 @@ $sample = [
     'ic_address'=>'246 Circumferential Elsol Subd. Barangay Tres Cabuyao City Laguna',
     'brgy_name'=>'Barangay Tres','municipality'=>'Cabuyao City','province'=>'Laguna',
     'captain'=>'Hon. Antonette M. Hain','captain_pos'=>'Punong Barangay',
+    // The real e-signature from Settings when there is one, else a stand-in box.
+    'captain_signature' => \App\Models\CitizenId::captainSignatureImg()
+        ?: '<div style="border:1px dashed #94a3b8;color:#94a3b8;text-align:center;font-size:5px;padding:4px 0;">CAPTAIN E-SIGNATURE<br>(upload in Settings)</div>',
 ];
 foreach ($citizenCustom as $f) {
     $sample[$f->key] = \App\Support\CitizenCustomFields::sample($f);

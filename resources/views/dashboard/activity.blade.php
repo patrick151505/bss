@@ -93,8 +93,16 @@
                     <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse inline-block"></span>
                     Live Activity Feed
                 </h4>
-                <a href="{{ route('activity-logs.index') }}" class="text-xs text-primary hover:underline">View all</a>
+                <a href="{{ route('activity-logs.index') }}" id="feedViewAll" class="text-xs text-primary hover:underline">View all</a>
             </div>
+            @if($canLogins)
+            {{-- What the feed shows: everything, record changes only, or logins only --}}
+            <div class="flex items-center gap-1 mt-3" id="feedTabs">
+                <button type="button" data-kind="all" class="feed-tab px-3 py-1 rounded-full text-xs font-medium">All</button>
+                <button type="button" data-kind="activity" class="feed-tab px-3 py-1 rounded-full text-xs font-medium"><i class="mgc_history_line"></i> Activity</button>
+                <button type="button" data-kind="login" class="feed-tab px-3 py-1 rounded-full text-xs font-medium"><i class="mgc_user_security_line"></i> Logins</button>
+            </div>
+            @endif
         </div>
         <div class="p-4 space-y-1 flex-1" id="activityFeed"></div>
         <div class="px-4 pb-4 flex items-center justify-between border-t border-gray-100 dark:border-gray-700 pt-3">
@@ -332,13 +340,44 @@ document.addEventListener('DOMContentLoaded', function () {
         action_added:   ['bg-teal-100 text-teal-600',     'mgc_add_line'],
         action_deleted: ['bg-red-100 text-red-600',       'mgc_close_line'],
     };
+    // Login log entries (shown to those who can see Login History)
+    Object.assign(ACTION_CONFIG, {
+        login_login:    ['bg-green-100 text-green-600',   'mgc_login_line'],
+        login_logout:   ['bg-gray-100 text-gray-500',     'mgc_exit_line'],
+        login_failed:   ['bg-yellow-100 text-yellow-600', 'mgc_alert_line'],
+        login_locked:   ['bg-red-100 text-red-600',       'mgc_lock_line'],
+        login_disabled: ['bg-red-100 text-red-600',       'mgc_forbid_circle_line'],
+    });
     const DEFAULT_CFG = ['bg-gray-100 text-gray-500', 'mgc_history_line'];
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-    const feedItems = @json($feedJson);
+    const allItems = @json($feedJson);
+    const VIEW_ALL = { all: @json(route('activity-logs.index')), activity: @json(route('activity-logs.index')),
+                       login: @json($canLogins ? route('settings.login-history') : route('activity-logs.index')) };
+    let kind = localStorage.getItem('activityFeedKind') || 'all';
+    if (!document.getElementById('feedTabs')) kind = 'all';
+    let feedItems = [];
 
     const PER_PAGE  = 10;
     let currentPage = 1;
-    const totalPages = Math.ceil(feedItems.length / PER_PAGE);
+    let totalPages = 1;
+
+    function setKind(k) {
+        kind = k;
+        localStorage.setItem('activityFeedKind', k);
+        feedItems = k === 'all' ? allItems : allItems.filter(i => i.kind === k);
+        totalPages = Math.max(1, Math.ceil(feedItems.length / PER_PAGE));
+        currentPage = 1;
+        document.querySelectorAll('.feed-tab').forEach(b => {
+            const on = b.dataset.kind === k;
+            b.className = 'feed-tab px-3 py-1 rounded-full text-xs font-medium ' + (on
+                ? 'bg-primary text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600');
+        });
+        document.getElementById('feedViewAll').href = VIEW_ALL[k] || VIEW_ALL.all;
+        renderFeed(1);
+    }
+    document.querySelectorAll('.feed-tab').forEach(b => b.addEventListener('click', () => setKind(b.dataset.kind)));
 
     const feedEl  = document.getElementById('activityFeed');
     const infoEl  = document.getElementById('feedInfo');
@@ -351,7 +390,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!slice.length) {
             feedEl.innerHTML = `<div class="text-center py-12 text-gray-400">
-                <i class="mgc_history_line text-4xl mb-2 block opacity-30"></i>No activity logged yet.</div>`;
+                <i class="mgc_history_line text-4xl mb-2 block opacity-30"></i>${kind === 'login' ? 'No logins recorded yet.' : 'No activity logged yet.'}</div>`;
             infoEl.textContent = '';
             prevBtn.disabled = nextBtn.disabled = true;
             return;
@@ -360,7 +399,7 @@ document.addEventListener('DOMContentLoaded', function () {
         feedEl.innerHTML = slice.map(item => {
             const [cls, icon] = ACTION_CONFIG[item.action] ?? DEFAULT_CFG;
             const badge = item.subject_type
-                ? `<span class="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500">${item.subject_type.replace(/_/g,' ')}</span>`
+                ? `<span class="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500">${esc(item.subject_type.replace(/_/g,' '))}</span>`
                 : '';
             return `<div class="flex items-start gap-3 py-2.5 border-b border-gray-50 dark:border-gray-700/50 last:border-0">
                 <div class="w-8 h-8 rounded-full ${cls} flex items-center justify-center shrink-0 mt-0.5">
@@ -368,11 +407,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 </div>
                 <div class="flex-1 min-w-0">
                     <p class="text-sm text-gray-700 dark:text-gray-300 leading-snug">
-                        <span class="font-semibold">${item.user}</span> ${item.description}
+                        <span class="font-semibold">${esc(item.user)}</span> ${esc(item.description)}
                     </p>
                     <div class="flex items-center gap-2 mt-0.5">
                         ${badge}
-                        <span class="text-[11px] text-gray-400">${item.time}</span>
+                        <span class="text-[11px] text-gray-400" title="${esc(item.at)}">${esc(item.time)}</span>
                     </div>
                 </div>
             </div>`;
@@ -388,7 +427,7 @@ document.addEventListener('DOMContentLoaded', function () {
     prevBtn.addEventListener('click', () => { if (currentPage > 1) renderFeed(--currentPage); });
     nextBtn.addEventListener('click', () => { if (currentPage < totalPages) renderFeed(++currentPage); });
 
-    renderFeed(currentPage);
+    setKind(kind);
 
     // ── Weekly Bar Chart ──────────────────────────────────────────
     new ApexCharts(document.getElementById('weeklyChart'), {

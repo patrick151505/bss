@@ -48,13 +48,43 @@ class ActivityDashboardController extends Controller
 
         $feedJson = $feed->map(function ($l) {
             return [
+                'kind'         => 'activity',
                 'action'       => $l->action,
                 'user'         => $l->user ? $l->user->name : 'System',
                 'description'  => $l->description,
                 'subject_type' => $l->subject_type,
                 'time'         => $l->created_at ? $l->created_at->diffForHumans() : '',
+                'at'           => $l->created_at?->format('M d, Y g:i A'),
+                'ts'           => $l->created_at?->timestamp ?? 0,
             ];
-        })->values();
+        });
+
+        // ── Login logs in the same feed (only for those who may see Login History) ──
+        $canLogins = (bool) auth()->user()?->can('login_logs.view');
+        if ($canLogins) {
+            $what = [
+                'login'    => 'logged in',
+                'logout'   => 'logged out',
+                'failed'   => 'failed to log in',
+                'locked'   => 'was locked out after too many tries',
+                'disabled' => 'tried to log in to a blocked account',
+            ];
+            $logins = \App\Models\LoginLog::with('user:id,name')->orderByDesc('id')->limit(30)->get()
+                ->map(fn ($l) => [
+                    'kind'         => 'login',
+                    'action'       => 'login_' . $l->event,
+                    'user'         => $l->user?->name ?: ($l->email ?: 'Unknown'),
+                    'description'  => ($what[$l->event] ?? $l->event)
+                                      . ($l->note ? " ({$l->note})" : '')
+                                      . ' · ' . $l->device() . ($l->ip ? " · {$l->ip}" : ''),
+                    'subject_type' => 'login',
+                    'time'         => $l->created_at?->diffForHumans() ?? '',
+                    'at'           => $l->created_at?->format('M d, Y g:i A'),
+                    'ts'           => $l->created_at?->timestamp ?? 0,
+                ]);
+            $feedJson = $feedJson->concat($logins)->sortByDesc('ts');
+        }
+        $feedJson = $feedJson->values();
 
         // ── Recent Document Requests (last 8) ────────────────────────
         $recentDocs = DocumentRequest::with(['citizen', 'documentType'])
@@ -132,6 +162,7 @@ class ActivityDashboardController extends Controller
             'kpi',
             'feed',
             'feedJson',
+            'canLogins',
             'recentDocs',
             'recentBlotters',
             'weeklyLabels',
