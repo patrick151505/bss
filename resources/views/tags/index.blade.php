@@ -1,18 +1,29 @@
 @extends('layouts.vertical', [
     'title'    => 'Tags',
     'sub_title'=> 'Citizen Management',
+    'sub_title_url' => route('citizens.index'),
     'tagline'  => 'Create and manage tags to categorize and filter citizens.',
 ])
 
 @section('content')
+@php
+    $canCreateTag = auth()->user()->can('tags.create');
+    $canEditTag   = auth()->user()->can('tags.edit');
+    $canDeleteTag = auth()->user()->can('tags.delete');
+@endphp
 
 <div class="grid grid-cols-12 gap-4">
 
-    {{-- Create / Edit form --}}
+    {{-- Create / Edit form — only for those who may add or change tags --}}
+    @if($canCreateTag || $canEditTag)
     <div class="col-span-12 lg:col-span-4">
         <div class="card p-5">
             <p class="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-4" id="form-title">
+                @if($canCreateTag)
                 <i class="mgc_tag_line mr-1"></i> Add New Tag
+                @else
+                <i class="mgc_edit_line mr-1"></i> Edit Tag <span class="block text-xs font-normal text-gray-400 mt-1">Click Edit on a tag to change it.</span>
+                @endif
             </p>
 
             <div class="flex flex-col gap-3">
@@ -56,6 +67,33 @@
                     </div>
                 </div>
 
+                {{-- Ends after: a tag that lasts a set time (Pregnant: 9 months, Solo Parent ID: 1 year) --}}
+                <div>
+                    <label class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Ends</label>
+                    <select id="tag-expire-mode" class="form-select" onchange="toggleExpiry()">
+                        <option value="never">Never — the tag stays until removed</option>
+                        <option value="after">After a set time from tagging</option>
+                        <option value="date">On a set date (same for everyone)</option>
+                    </select>
+                    <div id="tag-expire-fields" class="hidden mt-2 flex items-center gap-2">
+                        <span class="text-sm text-gray-500 dark:text-gray-400">after</span>
+                        <input type="number" id="tag-expire-value" min="1" max="999" value="1" class="form-input w-20">
+                        <select id="tag-expire-unit" class="form-select w-32">
+                            @foreach(\App\Models\Tag::EXPIRE_UNITS as $u => $l)
+                            <option value="{{ $u }}" {{ $u === 'year' ? 'selected' : '' }}>{{ Str::plural($l) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div id="tag-expire-date-wrap" class="hidden mt-2 flex items-center gap-2">
+                        <span class="text-sm text-gray-500 dark:text-gray-400">on</span>
+                        <input type="date" id="tag-expire-date" class="form-input w-44">
+                    </div>
+                    <p class="text-xs text-gray-400 mt-1" id="tag-expire-hint">
+                        For tags like Pregnant or a yearly ID. When a citizen's tag ends, it stops counting (filters, discounts, ayuda, events)
+                        and opening the citizen asks staff to <strong>remove</strong> or <strong>renew</strong> it. The end date can be changed per citizen.
+                    </p>
+                </div>
+
                 {{-- Preview --}}
                 <div>
                     <label class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 block">Preview</label>
@@ -77,8 +115,10 @@
         </div>
     </div>
 
+    @endif
+
     {{-- Tags list --}}
-    <div class="col-span-12 lg:col-span-8">
+    <div class="col-span-12 {{ $canCreateTag || $canEditTag ? 'lg:col-span-8' : '' }}">
         <div class="card">
             <div class="card-header flex items-center justify-between">
                 <h5 class="card-title"><i class="mgc_tag_2_line mr-2"></i> All Tags</h5>
@@ -91,7 +131,10 @@
                      data-id="{{ $tag->id }}"
                      data-name="{{ $tag->name }}"
                      data-color="{{ $tag->color }}"
-                     data-description="{{ $tag->description }}">
+                     data-description="{{ $tag->description }}"
+                     data-expire-value="{{ $tag->expire_value }}"
+                     data-expire-unit="{{ $tag->expire_unit }}"
+                     data-expire-date="{{ $tag->expire_date?->toDateString() }}">
                     <div class="flex items-start gap-3 min-w-0">
                         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold text-white shrink-0 mt-0.5"
                               style="background:{{ $tag->color }}">{{ $tag->name }}</span>
@@ -99,18 +142,33 @@
                             @if($tag->description)
                             <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">{{ $tag->description }}</p>
                             @endif
-                            <p class="text-xs text-gray-400 mt-0.5">{{ $tag->citizens_count }} {{ Str::plural('citizen', $tag->citizens_count) }}</p>
+                            <p class="text-xs text-gray-400 mt-0.5 tag-count">{{ $tag->citizens_count }} {{ Str::plural('citizen', $tag->citizens_count) }}</p>
+                            <p class="text-xs mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 tag-expiry">
+                                @if($tag->expires)
+                                <span class="text-gray-500 dark:text-gray-400"><i class="mgc_time_line"></i> {{ $tag->expire_text }}</span>
+                                @endif
+                                @if($tag->ending_count)
+                                <span class="text-warning">{{ $tag->ending_count }} ending within 30 days</span>
+                                @endif
+                                @if($tag->ended_count)
+                                <span class="text-danger">{{ $tag->ended_count }} ended, to remove or renew</span>
+                                @endif
+                            </p>
                         </div>
                     </div>
                     <div class="flex gap-2 shrink-0 ml-3">
+                        @if($canEditTag)
                         <button onclick="editTag(this)" title="Edit"
                                 class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-primary hover:bg-primary/10 transition">
                             <i class="mgc_edit_line text-base"></i>
                         </button>
+                        @endif
+                        @if($canDeleteTag)
                         <button onclick="deleteTag(this)" title="Delete"
                                 class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-danger hover:bg-danger/10 transition">
                             <i class="mgc_delete_line text-base"></i>
                         </button>
+                        @endif
                     </div>
                 </div>
                 @empty
@@ -184,9 +242,30 @@ const UPDATE_BASE = '{{ url('tags') }}';
 const CSRF        = '{{ csrf_token() }}';
 
 let editingId = null;
+const CAN_CREATE = @json($canCreateTag);
+const CAN_EDIT   = @json($canEditTag);
+const CAN_DELETE = @json($canDeleteTag);
 
-document.getElementById('tag-name').addEventListener('input', updatePreview);
-document.getElementById('tag-color').addEventListener('input', updatePreview);
+document.getElementById('tag-name')?.addEventListener('input', updatePreview);
+document.getElementById('tag-color')?.addEventListener('input', updatePreview);
+
+// ── Ends after ──
+function toggleExpiry() {
+    const mode = document.getElementById('tag-expire-mode').value;
+    document.getElementById('tag-expire-fields').classList.toggle('hidden', mode !== 'after');
+    document.getElementById('tag-expire-date-wrap').classList.toggle('hidden', mode !== 'date');
+}
+function setExpiry(value, unit, date) {
+    document.getElementById('tag-expire-mode').value  = date ? 'date' : (value ? 'after' : 'never');
+    document.getElementById('tag-expire-value').value = value || 1;
+    document.getElementById('tag-expire-unit').value  = unit || 'year';
+    document.getElementById('tag-expire-date').value  = date || '';
+    toggleExpiry();
+}
+function expiryText(tag) {
+    if (!tag.expire_text) return '';
+    return `<span class="text-gray-500 dark:text-gray-400"><i class="mgc_time_line"></i> ${tag.expire_text}</span>`;
+}
 
 function getColor() {
     return document.getElementById('tag-color').value;
@@ -245,26 +324,40 @@ function saveTag() {
     const description = document.getElementById('tag-description').value.trim();
     const errEl       = document.getElementById('name-error');
     errEl.classList.add('hidden');
+    if (!editingId && !CAN_CREATE) { showErr('Click Edit on a tag first.'); return; }
 
     if (!name) { showErr('Name is required.'); return; }
+    const expire_mode  = document.getElementById('tag-expire-mode').value;
+    const ends = expire_mode === 'after';
+    const expire_value = ends ? parseInt(document.getElementById('tag-expire-value').value, 10) || null : null;
+    const expire_unit  = ends ? document.getElementById('tag-expire-unit').value : null;
+    const expire_date  = expire_mode === 'date' ? document.getElementById('tag-expire-date').value : null;
+    if (ends && !expire_value) { showErr('Type how long the tag lasts.'); return; }
+    if (expire_mode === 'date' && !expire_date) { showErr('Pick the date the tag ends.'); return; }
 
     const url    = editingId ? `${UPDATE_BASE}/${editingId}` : STORE_URL;
     const method = editingId ? 'PUT' : 'POST';
 
     fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
-        body: JSON.stringify({ name, color, description }),
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF },
+        body: JSON.stringify({ name, color, description, expire_mode, expire_value, expire_unit, expire_date }),
     })
     .then(r => r.json())
     .then(data => {
         if (data.errors) { showErr(Object.values(data.errors)[0][0]); return; }
-        if (editingId) {
+        const updated = !!editingId;
+        if (updated) {
             updateRow(editingId, data.tag);
         } else {
             prependRow(data.tag);
         }
         cancelEdit();
+        // Tell the user it worked and point at the row that changed.
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success',
+            titleText: `Tag "${data.tag.name}" ${updated ? 'updated' : 'added'}`,
+            showConfirmButton: false, timer: 2200 });
+        flashRow(data.tag.id);
     })
     .catch(() => showErr('Something went wrong.'));
 }
@@ -274,6 +367,7 @@ function editTag(btn) {
     editingId  = row.dataset.id;
     document.getElementById('tag-name').value        = row.dataset.name;
     document.getElementById('tag-description').value = row.dataset.description || '';
+    setExpiry(row.dataset.expireValue, row.dataset.expireUnit, row.dataset.expireDate);
     setColor(row.dataset.color);
     document.getElementById('form-title').innerHTML  = '<i class="mgc_edit_line mr-1"></i> Edit Tag';
     document.getElementById('cancel-btn').classList.remove('hidden');
@@ -286,8 +380,11 @@ function cancelEdit() {
     editingId = null;
     document.getElementById('tag-name').value        = '';
     document.getElementById('tag-description').value = '';
+    setExpiry(null, null);
     setColor('#6366f1');
-    document.getElementById('form-title').innerHTML  = '<i class="mgc_tag_line mr-1"></i> Add New Tag';
+    document.getElementById('form-title').innerHTML  = CAN_CREATE
+        ? '<i class="mgc_tag_line mr-1"></i> Add New Tag'
+        : '<i class="mgc_edit_line mr-1"></i> Edit Tag <span class="block text-xs font-normal text-gray-400 mt-1">Click Edit on a tag to change it.</span>';
     document.getElementById('cancel-btn').classList.add('hidden');
     document.getElementById('name-error').classList.add('hidden');
     updatePreview();
@@ -300,7 +397,7 @@ function deleteTag(btn) {
     const id    = deletingRow.dataset.id;
     const name  = deletingRow.dataset.name;
     const color = deletingRow.dataset.color;
-    const count = deletingRow.querySelector('.text-gray-400').textContent.trim();
+    const count = deletingRow.querySelector('.tag-count').textContent.trim();
 
     // Populate modal
     const badge = document.getElementById('del-badge');
@@ -368,6 +465,16 @@ document.getElementById('delete-modal').addEventListener('click', function(e) {
     if (e.target === this) closeDeleteModal();
 });
 
+// Highlight a tag row for a moment (green) and bring it into view.
+function flashRow(id) {
+    const row = document.querySelector(`.tag-row[data-id="${id}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    row.style.transition = 'background-color .3s';
+    row.style.backgroundColor = 'rgba(10, 207, 151, .15)';
+    setTimeout(() => { row.style.backgroundColor = ''; }, 1800);
+}
+
 function prependRow(tag) {
     const empty = document.getElementById('empty-state');
     if (empty) empty.remove();
@@ -381,6 +488,15 @@ function updateRow(id, tag) {
     row.dataset.name        = tag.name;
     row.dataset.color       = tag.color;
     row.dataset.description = tag.description || '';
+    row.dataset.expireValue = tag.expire_value || '';
+    row.dataset.expireUnit  = tag.expire_unit || '';
+    row.dataset.expireDate  = tag.expire_date || '';
+    const exp = row.querySelector('.tag-expiry');
+    if (exp) {
+        // Keep the "ending / ended" counts; refresh the "Ends after" line.
+        exp.querySelector('.mgc_time_line')?.parentElement.remove();
+        exp.insertAdjacentHTML('afterbegin', expiryText(tag));
+    }
 
     const badge = row.querySelector('span');
     badge.textContent      = tag.name;
@@ -402,24 +518,28 @@ function buildRow(tag) {
     div.dataset.name        = tag.name;
     div.dataset.color       = tag.color;
     div.dataset.description = tag.description || '';
+    div.dataset.expireValue = tag.expire_value || '';
+    div.dataset.expireUnit  = tag.expire_unit || '';
+    div.dataset.expireDate  = tag.expire_date || '';
     div.innerHTML = `
         <div class="flex items-start gap-3 min-w-0">
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold text-white shrink-0 mt-0.5"
                   style="background:${tag.color}">${tag.name}</span>
             <div class="min-w-0">
                 ${tag.description ? `<p class="tag-desc text-xs text-gray-500 dark:text-gray-400 leading-snug">${tag.description}</p>` : ''}
-                <p class="text-xs text-gray-400 mt-0.5">0 citizens</p>
+                <p class="text-xs text-gray-400 mt-0.5 tag-count">0 citizens</p>
+                <p class="text-xs mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 tag-expiry">${expiryText(tag)}</p>
             </div>
         </div>
         <div class="flex gap-2 shrink-0 ml-3">
-            <button onclick="editTag(this)" title="Edit"
+            ${CAN_EDIT ? `<button onclick="editTag(this)" title="Edit"
                     class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-primary hover:bg-primary/10 transition">
                 <i class="mgc_edit_line text-base"></i>
-            </button>
-            <button onclick="deleteTag(this)" title="Delete"
+            </button>` : ''}
+            ${CAN_DELETE ? `<button onclick="deleteTag(this)" title="Delete"
                     class="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-danger hover:bg-danger/10 transition">
                 <i class="mgc_delete_line text-base"></i>
-            </button>
+            </button>` : ''}
         </div>`;
     return div;
 }

@@ -19,12 +19,49 @@
 return [
 
     [
+        'version' => '3.16',
+        'date'    => '2026-12-11',
+        'title'   => 'Document printing fix',
+        'summary' => 'Printing the same document a second time no longer comes out blank.',
+        'changes' => [
+            ['type' => 'fixed', 'module' => 'Documents', 'text' => 'Printing a document again after the first print sometimes gave a blank page. The print now opens only after the "Print this document?" question has fully closed, so every print shows the document.'],
+        ],
+    ],
+
+    [
+        'version' => '3.15',
+        'date'    => '2026-12-10',
+        'title'   => 'Menu and buttons follow each role\'s permissions',
+        'summary' => 'Every menu item and button now shows only for users whose role allows it. New permissions for the Activity dashboard and for Blotter and Health reports and exports.',
+        'changes' => [
+            ['type' => 'improved', 'module' => 'Citizens', 'text' => 'The Archive page (archived citizens) is now only for users who can archive or restore citizens. Others no longer see it in the menu, cannot open it by link, and when adding a person who is already archived they are told to ask someone who can restore citizens.'],
+            ['type' => 'new', 'module' => 'Citizens', 'text' => 'Tags can now end on a set date that is the same for everyone (for example a program batch that ends Dec 31), besides Never and After a set time. Changing that date moves it for every citizen with the tag.'],
+            ['type' => 'improved', 'module' => 'Citizens', 'text' => 'A tag that has ended no longer disappears: it stays on the citizen with Expired on the tag itself, and a tag ending within 30 days says Renew soon with an amber outline. This shows on the citizen page, the Citizens list (table, cards and side panels), Birthdays and the citizen profile PDF. Hover over a tag to see its date. An expired tag still does not count for filters, discounts, ayuda, events or the ID.'],
+            ['type' => 'improved', 'module' => 'Citizens', 'text' => 'Adding or updating a tag on the Tags page now shows a "Tag added" / "Tag updated" message and briefly highlights the tag in the list. Saving Manage Tags on a citizen shows "Tags saved" and highlights the citizen\'s tags.'],
+            ['type' => 'new', 'module' => 'Citizens', 'text' => 'Staff who can manage tags get a pop-up on the Citizens page listing the citizens whose tags have expired, with the tag and the date it ended. Click a name to open the citizen and renew or remove the tag. Skip for now closes it, but it comes back each time the Citizens page is opened or refreshed until every expired tag is fixed.'],
+            ['type' => 'fixed', 'module' => 'Citizens', 'text' => 'The Remove / Renew / Skip pop-up for an ended tag sometimes did not appear when opening a citizen on a slow connection. It now waits until the page has fully loaded.'],
+            ['type' => 'improved', 'module' => 'Citizens', 'text' => 'Tags page: the add / edit form and the Edit and Delete buttons show only for users allowed to add, change or delete tags.'],
+            ['type' => 'new', 'module' => 'Blotter', 'text' => 'New Reports & export permission for Blotter: the Reports page, its print and CSV, and the Print / PDF and Export CSV of the case list. Roles that could view Blotter keep it; take it away on the Roles page.'],
+            ['type' => 'improved', 'module' => 'Blotter', 'text' => 'Case page: Edit, Delete, Update Status and adding or changing actions and hearings show only for users allowed to edit or delete blotter cases.'],
+            ['type' => 'new', 'module' => 'Health', 'text' => 'New Reports & export permission for Health: the Reports page, its print and CSV, and the Print / PDF and Export CSV of the check-up list. Roles that could view Health keep it.'],
+            ['type' => 'improved', 'module' => 'Events', 'text' => 'Event page: check-in (QR, manual, bulk add), removing attendance, Close / Reopen, Edit and Delete show only for users allowed to edit or delete events. View-only users see the attendance log full width.'],
+            ['type' => 'improved', 'module' => 'Documents', 'text' => 'Request page: Approve, Reject, Release and Print show only for users allowed to edit document requests. Paper Templates: New, Edit, Duplicate and Activate / Deactivate follow the add and edit permissions.'],
+            ['type' => 'new', 'module' => 'Roles', 'text' => 'New Activity Dashboard permission. Users without it do not see Activity in the menu and land on the first page they may open after logging in. Every existing role keeps it.'],
+            ['type' => 'improved', 'module' => 'Settings', 'text' => 'The Settings menu link now also shows for users who can only open Paper Templates, the ID Template or Login History, and takes them straight there.'],
+            ['type' => 'improved', 'module' => 'Settings', 'text' => 'General Info, Officials and Zones & Addresses are view only for users without permission to change them: the save, add, edit, delete and deactivate buttons are hidden.'],
+            ['type' => 'fixed', 'module' => 'Settings', 'text' => 'Officials: editing an official works when the system runs in a sub-folder, and removing one now asks with the usual confirmation box.'],
+        ],
+    ],
+
+    [
         'version' => '3.14',
         'date'    => '2026-12-09',
-        'title'   => 'Logins in the live activity feed, captain e-signature on IDs',
+        'title'   => 'Tags that end, logins in the live activity feed, captain e-signature on IDs',
         'summary' => 'The Live Activity Feed now shows who logged in and out, and failed or blocked login attempts, with tabs to see everything, only record changes, or only logins.',
         'changes' => [
             ['type' => 'improved', 'module' => 'System', 'text' => 'Live Activity Feed (Activity dashboard): logins now appear next to record changes, showing who logged in or out, failed logins, lockouts and attempts on blocked accounts, with the device and IP address. Tabs switch between All, Activity and Logins (the choice is remembered), and View all on the Logins tab opens Login History. Only users who can see Login History see logins here. Hovering over the time shows the exact date and time.'],
+            ['type' => 'new', 'module' => 'Citizens', 'text' => 'Tags can end. On the Tags page, set a tag to end after a number of days, weeks, months or years (for example Pregnant: 9 months, Solo Parent ID: 1 year). Tagging a citizen fills in the end date, which can be changed on Add / Edit Citizen and in Manage Tags, and bulk tagging uses the usual length. The citizen page shows until when each tag applies, and Ends in N days when it is less than 30 days away.'],
+            ['type' => 'new', 'module' => 'Citizens', 'text' => 'When a citizen\'s tag has ended, it no longer counts for filters, discounts, ayuda, events, exports or the ID, and opening the citizen\'s page asks staff to Remove the tag, Renew it to a new date, or Skip for now. Skipping asks again on the next visit until it is removed or renewed. The Tags page shows how many citizens have each tag ending within 30 days or already ended. Removals and renewals are in the Activity Log.'],
             ['type' => 'new', 'module' => 'Barangay ID', 'text' => 'Captain e-signature on the ID: add it from the Barangay list in the ID designer and the captain’s signature uploaded in Settings prints on every ID, sized to the box you draw.'],
             ['type' => 'fixed', 'module' => 'Barangay ID', 'text' => 'Signature Height on the ID print page now makes the citizen’s signature bigger or smaller on designed IDs; before, the up button shrank it and it could not grow.'],
             ['type' => 'fixed', 'module' => 'Barangay ID', 'text' => 'The Captain title on the ID now uses the position set in Settings instead of always saying Barangay Captain.'],

@@ -63,19 +63,23 @@
             </div>
         </div>
         <div class="flex gap-2 flex-wrap">
+            @can('blotter.edit')
             <a href="{{ route('blotters.edit', $blotter) }}" class="btn border-gray-300 dark:border-gray-600 text-sm">
                 <i class="mgc_edit_2_line me-1"></i> Edit
             </a>
+            @endcan
             <a href="{{ route('blotters.print', $blotter) }}" target="_blank" rel="noopener"
                class="btn border-gray-300 dark:border-gray-600 text-sm">
                 <i class="mgc_print_line me-1"></i> Print
             </a>
+            @can('blotter.delete')
             <form action="{{ route('blotters.destroy', $blotter) }}" method="POST" id="delete-blotter-form">
                 @csrf @method('DELETE')
                 <button type="button" onclick="swalDeleteBlotter()" class="btn border-danger/40 text-danger text-sm hover:bg-danger/5">
                     <i class="mgc_delete_2_line me-1"></i> Delete
                 </button>
             </form>
+            @endcan
         </div>
     </div>
 </div>
@@ -243,10 +247,12 @@
     <div class="card">
         <div class="card-header flex items-center justify-between">
             <h5 class="card-title text-sm"><i class="mgc_calendar_line me-2 text-primary"></i>Actions & Hearings</h5>
+            @can('blotter.edit')
             <button type="button" onclick="openModal('add-action-modal')"
                     class="btn btn-sm bg-primary text-white gap-1">
                 <i class="mgc_add_line"></i> Add
             </button>
+            @endcan
         </div>
 
         @if($actions->isEmpty())
@@ -255,10 +261,12 @@
                 <i class="mgc_calendar_line text-2xl text-gray-300"></i>
             </div>
             <p class="text-sm text-gray-400">No actions scheduled yet.</p>
+            @can('blotter.edit')
             <button type="button" onclick="openModal('add-action-modal')"
                     class="btn btn-sm bg-primary/10 text-primary mt-3">
                 <i class="mgc_add_line me-1"></i> Schedule first action
             </button>
+            @endcan
         </div>
         @else
         <div class="px-5 pb-5 pt-2">
@@ -318,12 +326,15 @@
                                 </div>
                             </div>
                             <div class="flex gap-1 shrink-0">
+                                @can('blotter.edit')
                                 <button type="button"
                                         onclick="openOutcomeModal({{ $act->id }})"
                                         class="btn btn-sm border-gray-200 dark:border-gray-700 text-gray-500 hover:text-primary hover:border-primary/40"
                                         title="Edit outcome">
                                     <i class="mgc_edit_line text-xs"></i>
                                 </button>
+                                @endcan
+                                @can('blotter.delete')
                                 <button type="button"
                                         onclick="swalDeleteAction({{ $act->id }}, '{{ $act->actionLabel() }}')"
                                         class="btn btn-sm border-gray-200 dark:border-gray-700 text-gray-500 hover:text-danger hover:border-danger/40"
@@ -335,6 +346,7 @@
                                       method="POST" class="hidden">
                                     @csrf @method('DELETE')
                                 </form>
+                                @endcan
                             </div>
                         </div>
 
@@ -538,6 +550,7 @@
     </div>
 
     {{-- Update Status --}}
+    @can('blotter.edit')
     <div class="card">
         <div class="card-header">
             <h5 class="card-title text-sm"><i class="mgc_transfer_3_line me-2 text-primary"></i>Update Status</h5>
@@ -580,6 +593,7 @@
             </form>
         </div>
     </div>
+    @endcan
 
     {{-- Resolution (if any) --}}
     @if($blotter->action_taken || $blotter->settled_date || $blotter->referred_to)
@@ -1073,7 +1087,7 @@ function toggleVersions(id) {
 }
 
 // ── Status conditional ────────────────────────────────────────────
-document.getElementById('status-select').addEventListener('change', function () {
+document.getElementById('status-select')?.addEventListener('change', function () {
     document.getElementById('settled-date-wrap').classList.toggle('hidden', this.value !== 'settled');
     document.getElementById('referred-to-wrap').classList.toggle('hidden',  this.value !== 'referred');
 });

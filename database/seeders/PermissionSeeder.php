@@ -28,12 +28,12 @@ class PermissionSeeder extends Seeder
             // income = see and edit family income (only used when Income
             // Classification is switched on in Settings).
             'households'    => ['view', 'create', 'edit', 'delete', 'income'],
-            'blotter'       => ['view', 'create', 'edit', 'delete'],
+            'blotter'       => ['view', 'create', 'edit', 'delete', 'reports'],
             // Ordinances & Resolutions. approve = advance the status (readings,
             // approval, effectivity, veto) and add timeline entries.
             'legislation'   => ['view', 'create', 'edit', 'delete', 'approve'],
             // Health check-ups. dispense = give medicines from Inventory stock.
-            'health'        => ['view', 'create', 'edit', 'delete', 'dispense'],
+            'health'        => ['view', 'create', 'edit', 'delete', 'dispense', 'reports'],
             // Education Assistance. approve = approve, waitlist or decline students;
             // release = record the assistance handed to them.
             'education'     => ['view', 'create', 'edit', 'delete', 'approve', 'release'],
@@ -58,6 +58,8 @@ class PermissionSeeder extends Seeder
             'settings'      => ['view', 'edit'],
             'users'         => ['view', 'create', 'edit', 'delete', 'reset'],
             'roles'         => ['view', 'create', 'edit', 'delete'],
+            // dashboard.activity = the Activity dashboard (default home page).
+            'dashboard'     => ['activity'],
             'activity_logs' => ['view'],
             'pets'          => ['view', 'create', 'edit', 'delete'],
             'login_logs'    => ['view'],
@@ -90,12 +92,13 @@ class PermissionSeeder extends Seeder
         // Read-only across every module — the role to test "no edit" against.
         // Health records are sensitive: the read-only role doesn't see them.
         Role::firstOrCreate(['name' => 'Viewer', 'guard_name' => 'web'])
-            ->syncPermissions(array_values(array_diff($viewAll, ['health.view'])));
+            ->syncPermissions(array_values(array_merge(array_diff($viewAll, ['health.view']), ['dashboard.activity', 'blotter.reports'])));
 
         // Day-to-day desk work: full citizen/household/document handling, plus
         // read access elsewhere. No user, role, settings or budget writes.
         Role::firstOrCreate(['name' => 'Staff', 'guard_name' => 'web'])
             ->syncPermissions(array_merge($viewAll, [
+                'dashboard.activity', 'blotter.reports', 'health.reports',
                 'citizens.create', 'citizens.edit', 'citizens.export',
                 'households.create', 'households.edit',
                 'documents.create', 'documents.edit', 'documents.fees',

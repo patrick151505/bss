@@ -141,8 +141,8 @@
                     @if($citizen->is_soloparents)
                         <span class="text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 rounded px-1.5 py-0.5">Solo Parent</span>
                     @endif
-                    @foreach($citizen->tags as $tag)
-                        <span class="text-xs font-semibold text-white rounded px-1.5 py-0.5" style="background:{{ $tag->color }}">{{ $tag->name }}</span>
+                    @foreach($citizen->allTags as $tag)
+                        @include('citizens._tag_chip', ['class' => 'inline-flex items-center text-xs font-semibold text-white rounded px-1.5 py-0.5'])
                     @endforeach
                 </div>
             </div>
@@ -228,8 +228,8 @@
                 @if($citizen->is_soloparents)
                     <span class="text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 rounded px-1.5 py-0.5">Solo Parent</span>
                 @endif
-                @foreach($citizen->tags as $tag)
-                    <span class="text-xs font-semibold text-white rounded px-1.5 py-0.5" style="background:{{ $tag->color }}">{{ $tag->name }}</span>
+                @foreach($citizen->allTags as $tag)
+                    @include('citizens._tag_chip', ['class' => 'inline-flex items-center text-xs font-semibold text-white rounded px-1.5 py-0.5'])
                 @endforeach
             </div>
         </div>
@@ -428,11 +428,10 @@
 
                         {{-- Tags --}}
                         <td data-col="tags" class="px-4 py-3">
-                            @if($citizen->tags->isNotEmpty())
+                            @if($citizen->allTags->isNotEmpty())
                             <div class="flex flex-wrap gap-1">
-                                @foreach($citizen->tags as $tag)
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-white whitespace-nowrap"
-                                      style="background:{{ $tag->color }}">{{ $tag->name }}</span>
+                                @foreach($citizen->allTags as $tag)
+                                @include('citizens._tag_chip', ['class' => 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-white whitespace-nowrap'])
                                 @endforeach
                             </div>
                             @else

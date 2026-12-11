@@ -896,6 +896,23 @@ const ACT_TONES = {
 let actData = null, actTab = 'all', actSeq = 0;
 
 const actEsc  = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// A tag chip: "Expired" when ended (faded), "Renew soon" when ending within 30 days; date on hover.
+function tagChip(t) {
+    const soon = t.until_fmt && !t.ended && t.days_left <= 30;
+    let title = '', extra = '', ring = '';
+    if (t.ended) {
+        title = 'Expired on ' + t.until_fmt;
+        extra = '<span class="ms-1.5 px-1.5 py-0.5 rounded-full bg-white text-danger text-[10px] font-bold uppercase tracking-wide">Expired</span>';
+    } else if (soon) {
+        title = 'Ends on ' + t.until_fmt + ' (' + (t.days_left === 0 ? 'today' : t.days_left + ' day' + (t.days_left === 1 ? '' : 's') + ' left') + '). Needs renewal.';
+        extra = '<span class="ms-1.5 px-1.5 py-0.5 rounded-full bg-white text-warning text-[10px] font-bold uppercase tracking-wide"><i class="mgc_alert_line"></i> Renew soon</span>';
+        ring  = 'box-shadow:0 0 0 2px #fff,0 0 0 4px #E2A907;';
+    } else if (t.until_fmt) {
+        title = 'Until ' + t.until_fmt;
+        extra = '<i class="mgc_time_line ms-1 opacity-80"></i>';
+    }
+    return `<span class="inline-flex items-center py-1 px-2.5 rounded-full text-xs font-medium text-white cursor-default ${t.ended ? 'opacity-60' : ''}" style="background:${actEsc(t.color || '#6c757d')};${ring}"${title ? ` title="${actEsc(title)}"` : ''}>${actEsc(t.name)}${extra}</span>`;
+}
 const actPill = (text, tone) => {
     const [cls, dot] = ACT_TONES[tone] || ACT_TONES.gray;
     return `<span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-xs font-medium ${cls}"><span class="w-1.5 h-1.5 inline-block ${dot} rounded-full"></span>${actEsc(text)}</span>`;
@@ -959,7 +976,7 @@ async function openCitizenActivity(params) {
     if (c.archived) badges += actPill('Archived', 'gray');
     if (c.hold)     badges += actPill('On hold', 'danger');
     if (c.income)   badges += c.income.key ? actPill(c.income.label, c.income.tone) : actPill('Income not assessed', 'gray');
-    (c.tags || []).forEach(t => { badges += `<span class="inline-flex items-center py-1 px-2.5 rounded-full text-xs font-medium text-white" style="background:${actEsc(t.color || '#6c757d')}">${actEsc(t.name)}</span>`; });
+    (c.tags || []).forEach(t => { badges += tagChip(t); });
     document.getElementById('act-badges').innerHTML = badges;
 
     document.getElementById('act-meta').innerHTML = [
@@ -1995,7 +2012,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (c.solo)   badges += actPill('Solo parent', 'info');
         if (c.hold)   badges += actPill('On hold', 'danger');
         if (c.income) badges += c.income.key ? actPill(c.income.label, c.income.tone) : actPill('Income not assessed', 'gray');
-        (c.tags || []).forEach(t => { badges += `<span class="inline-flex items-center py-1 px-2.5 rounded-full text-xs font-medium text-white" style="background:${esc(t.color || '#6c757d')}">${esc(t.name)}</span>`; });
+        (c.tags || []).forEach(t => { badges += tagChip(t); });
 
         const line = (icon, label, value) => value ? `
             <div class="flex gap-3 py-2">

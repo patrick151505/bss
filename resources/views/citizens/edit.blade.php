@@ -602,7 +602,7 @@
             </div>
 
             {{-- Tags --}}
-            @include('citizens._tags_card', ['selectedTagIds' => old('tags', $citizenTagIds)])
+            @include('citizens._tags_card', ['selectedTagIds' => old('tags', $citizenTagIds), 'tagExpiry' => $citizenTagExpiry ?? []])
 
             {{-- Actions --}}
             <div class="card">

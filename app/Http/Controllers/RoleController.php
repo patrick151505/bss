@@ -42,6 +42,7 @@ class RoleController extends Controller
             'settings'      => 'Settings',
             'users'         => 'Users',
             'roles'         => 'Roles',
+            'dashboard'     => 'Activity Dashboard',
             'activity_logs' => 'Activity Logs',
             'login_logs'    => 'Login History',
             'kiosk'         => 'Kiosk',
@@ -98,7 +99,7 @@ class RoleController extends Controller
     ];
 
     /** Checkbox order within a row: view first, delete last. */
-    const ACTION_ORDER = [1 => 'view', 'create', 'generate', 'print', 'edit', 'reset', 'approve', 'tag', 'signature', 'template', 'stock', 'export', 'import', 'archive', 'restore', 'hold', 'income', 'demographics', 'fees', 'void', 'release', 'checkin', 'manage', 'use', 'delete'];
+    const ACTION_ORDER = [1 => 'view', 'create', 'generate', 'print', 'edit', 'reset', 'approve', 'tag', 'signature', 'template', 'stock', 'reports', 'export', 'import', 'archive', 'restore', 'hold', 'income', 'demographics', 'fees', 'void', 'release', 'checkin', 'manage', 'use', 'delete'];
 
     /** Short hints shown next to actions whose meaning isn't obvious. */
     public static function actionHint(string $permission): ?string
@@ -121,6 +122,9 @@ class RoleController extends Controller
             'inventory_schedule.edit'    => 'change, complete, cancel',
             'documents.fees'             => 'Fee Summary: possible income, fees collected, print',
             'health.dispense'            => 'give medicines from Inventory stock',
+            'health.reports'             => 'Reports page, print and CSV of the list and reports',
+            'blotter.reports'            => 'Reports page, print and CSV of the list and reports',
+            'dashboard.activity'         => 'Activity dashboard (default home page)',
             'education.create'           => 'programs and beneficiaries',
             'education.approve'          => 'approve, waitlist or decline students',
             'education.release'          => 'record the release of assistance',

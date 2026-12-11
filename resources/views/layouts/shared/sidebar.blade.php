@@ -24,7 +24,9 @@
     <!--- Menu -->
     <div class="srcollbar" data-simplebar>
         <ul class="menu" data-fc-type="accordion">
+            @canany(['citizens.demographics', 'dashboard.activity'])
             <li class="menu-title">Dashboard</li>
+            @endcanany
 
             @can('citizens.demographics')
             <li class="menu-item {{ request()->routeIs('citizens.demographics') ? 'active' : '' }}">
@@ -35,12 +37,14 @@
             </li>
             @endcan
 
+            @can('dashboard.activity')
             <li class="menu-item {{ request()->routeIs('dashboard.activity') ? 'active' : '' }}">
                 <a href="{{ route('dashboard.activity') }}" class="menu-link">
                     <span class="menu-icon"><i class="mgc_chart_bar_line"></i></span>
                     <span class="menu-text">Activity</span>
                 </a>
             </li>
+            @endcan
 
             @php
                 $canCitizens   = auth()->user()?->can('citizens.view');
@@ -84,11 +88,14 @@
                             <span class="menu-text">Citizens</span>
                         </a>
                     </li>
+                    {{-- Archive: only for those who can archive or restore citizens --}}
+                    @canany(['citizens.archive', 'citizens.restore'])
                     <li class="menu-item {{ request()->routeIs('citizens.inactive') ? 'active' : '' }}">
                         <a href="{{ route('citizens.inactive') }}" class="menu-link">
                             <span class="menu-text">Archive</span>
                         </a>
                     </li>
+                    @endcanany
                     @endif
                     @if($canIds)
                     <li class="menu-item {{ request()->routeIs('citizens.ids.*') ? 'active' : '' }}">
@@ -175,9 +182,11 @@
                     <li class="menu-item {{ request()->routeIs('blotters.*') && ! request()->routeIs('blotters.reports*') ? 'active' : '' }}">
                         <a href="{{ route('blotters.index') }}" class="menu-link"><span class="menu-text">Cases</span></a>
                     </li>
+                    @can('blotter.reports')
                     <li class="menu-item {{ request()->routeIs('blotters.reports*') ? 'active' : '' }}">
                         <a href="{{ route('blotters.reports') }}" class="menu-link"><span class="menu-text">Reports</span></a>
                     </li>
+                    @endcan
                 </ul>
             </li>
             @endcan
@@ -206,9 +215,11 @@
                     <li class="menu-item {{ request()->routeIs('health.*') && ! request()->routeIs('health.reports*') ? 'active' : '' }}">
                         <a href="{{ route('health.index') }}" class="menu-link"><span class="menu-text">Check-ups</span></a>
                     </li>
+                    @can('health.reports')
                     <li class="menu-item {{ request()->routeIs('health.reports*') ? 'active' : '' }}">
                         <a href="{{ route('health.reports') }}" class="menu-link"><span class="menu-text">Reports</span></a>
                     </li>
+                    @endcan
                 </ul>
             </li>
             @endcan
@@ -437,7 +448,7 @@
             @endfeature
 
             @php
-                $canSystem = auth()->user()?->canAny(['settings.view', 'users.view', 'roles.view', 'addresses.view']);
+                $canSystem = auth()->user()?->canAny(['settings.view', 'users.view', 'roles.view', 'addresses.view', 'login_logs.view', 'citizen_ids.template', 'documents.view']);
                 $canActivityLogs = auth()->user()?->can('activity_logs.view');
 
                 // The Settings link must land on a page the user may actually
@@ -449,6 +460,9 @@
                     auth()->user()?->can('users.view')     => 'users.index',
                     auth()->user()?->can('roles.view')     => 'roles.index',
                     auth()->user()?->can('addresses.view') => 'addresses.index',
+                    auth()->user()?->can('citizen_ids.template') => 'citizens.ids.template.designer',
+                    auth()->user()?->can('documents.view')  => 'documents.templates.index',
+                    auth()->user()?->can('login_logs.view') => 'settings.login-history',
                     default                                => null,
                 };
             @endphp
@@ -457,7 +471,7 @@
             @endif
 
             @if($canSystem && $settingsLanding)
-            <li class="menu-item {{ request()->routeIs('settings.index') || request()->routeIs('settings.update') || request()->routeIs('officials.*') || request()->routeIs('addresses.*') || request()->routeIs('users.*') || request()->routeIs('roles.*') || request()->routeIs('documents.templates.*') || request()->routeIs('settings.login-history') ? 'active' : '' }}">
+            <li class="menu-item {{ request()->routeIs('settings.index') || request()->routeIs('settings.update') || request()->routeIs('officials.*') || request()->routeIs('addresses.*') || request()->routeIs('users.*') || request()->routeIs('roles.*') || request()->routeIs('documents.templates.*') || request()->routeIs('settings.login-history') || request()->routeIs('settings.*') || request()->routeIs('citizens.ids.template.*') ? 'active' : '' }}">
                 <a href="{{ route($settingsLanding) }}" class="menu-link">
                     <span class="menu-icon"><i class="mgc_settings_4_line"></i></span>
                     <span class="menu-text">Settings</span>

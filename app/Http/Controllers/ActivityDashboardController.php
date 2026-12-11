@@ -15,6 +15,15 @@ class ActivityDashboardController extends Controller
 {
     public function index()
     {
+        // This is the default home page. Without dashboard.activity, send the user
+        // to the first page they may open instead of showing a 403 after login.
+        $user = auth()->user();
+        if (! $user->can('dashboard.activity')) {
+            $route = $user->firstAllowedRoute();
+            abort_if(! $route || $route === 'dashboard.activity', 403);
+            return redirect()->route($route);
+        }
+
         $today     = Carbon::today();
         $weekStart = Carbon::now()->startOfWeek();
         $monthStart= Carbon::now()->startOfMonth();

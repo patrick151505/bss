@@ -56,7 +56,7 @@ class User extends Authenticatable
     public static function landingRoutes(): array
     {
         return [
-            'dashboard.activity'    => ['label' => 'Activity Dashboard', 'permission' => null],
+            'dashboard.activity'    => ['label' => 'Activity Dashboard', 'permission' => 'dashboard.activity'],
             'citizens.index'        => ['label' => 'Citizens',           'permission' => 'citizens.view'],
             'households.index'      => ['label' => 'Households',         'permission' => 'households.view'],
             'citizens.ids.index'    => ['label' => 'Citizen IDs',        'permission' => 'citizen_ids.view'],
@@ -72,7 +72,7 @@ class User extends Authenticatable
                 : []),
             'documents.dashboard'   => ['label' => 'Documents',          'permission' => 'documents.view'],
             'birthdays.index'       => ['label' => 'Birthdays',          'permission' => 'birthdays.view'],
-            'settings.index'        => ['label' => 'Settings',           'permission' => null],
+            'settings.index'        => ['label' => 'Settings',           'permission' => 'settings.view'],
             'kiosk.home'            => ['label' => 'Kiosk screen',       'permission' => 'kiosk.use'],
         ];
     }
@@ -108,6 +108,24 @@ class User extends Authenticatable
         }
 
         return $landing;
+    }
+
+    /**
+     * The first page this user may open: their own landing page if allowed,
+     * otherwise the first landing option their role has permission for.
+     * Used when the Activity Dashboard (the default home) is not allowed.
+     */
+    public function firstAllowedRoute(): ?string
+    {
+        if ($landing = $this->resolveLandingRoute()) {
+            return $landing;
+        }
+        foreach (static::landingRoutes() as $route => $opt) {
+            if (\Illuminate\Support\Facades\Route::has($route) && (! $opt['permission'] || $this->can($opt['permission']))) {
+                return $route;
+            }
+        }
+        return null;
     }
 
     /** Forgot password: send the barangay-branded email instead of Laravel's default. */

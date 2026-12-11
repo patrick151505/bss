@@ -26,7 +26,7 @@ class CitizenController extends Controller
             $filters['voters'] = '1';
         }
 
-        $query = Citizen::with(['civilStatus', 'addressZone', 'approvalStatus', 'family.household', 'tags', 'activeHold'])
+        $query = Citizen::with(['civilStatus', 'addressZone', 'approvalStatus', 'family.household', 'tags', 'allTags', 'activeHold'])
             // The list only ever shows active citizens; there is no filter for
             // this, so archived records never surface here.
             ->where('is_active', 1)
@@ -154,20 +154,28 @@ class CitizenController extends Controller
             }
 
             $tag = \App\Models\Tag::find($data['tag_id']);
-            $has = DB::table('eb_citizen_tag')->where('tag_id', $tag->id)
-                ->whereIn('citizen_id', $citizens->pluck('id'))->pluck('citizen_id')->map('intval')->all();
+            $links = DB::table('eb_citizen_tag')->where('tag_id', $tag->id)
+                ->whereIn('citizen_id', $citizens->pluck('id'))->pluck('expires_at', 'citizen_id');
+            $today = now()->toDateString();
 
             foreach ($citizens as $c) {
-                $already = in_array((int) $c->id, $has, true);
+                $already = $links->has($c->id);
+                $ended   = $already && $links[$c->id] && substr($links[$c->id], 0, 10) < $today;
+                $what    = $data['action'] === 'tag_add' ? 'Tag added' : 'Tag removed';
                 if ($data['action'] === 'tag_add' && ! $already) {
-                    $c->tags()->attach($tag->id);
+                    // A tag that ends gets its usual length from today.
+                    $c->allTags()->attach($tag->id, ['expires_at' => $tag->defaultExpiry()?->toDateString()]);
+                } elseif ($data['action'] === 'tag_add' && $ended) {
+                    // Already had it but it ended: adding it again renews it.
+                    $c->allTags()->updateExistingPivot($tag->id, ['expires_at' => $tag->defaultExpiry()?->toDateString()]);
+                    $what = 'Tag renewed';
                 } elseif ($data['action'] === 'tag_remove' && $already) {
-                    $c->tags()->detach($tag->id);
+                    $c->allTags()->detach($tag->id);
                 } else {
                     continue;
                 }
                 ActivityLog::record('tags_updated', 'citizen', $c->id,
-                    ($data['action'] === 'tag_add' ? 'Tag added' : 'Tag removed') . " for {$c->lname}, {$c->fname} (bulk)",
+                    "{$what} for {$c->lname}, {$c->fname} (bulk)",
                     [$data['action'] === 'tag_add' ? 'added' : 'removed' => $tag->name]);
                 $done++;
             }
@@ -628,9 +636,8 @@ class CitizenController extends Controller
             }
         }
 
-        $citizen->tags()->sync(
-            array_filter(array_map('intval', (array) $request->input('tags', [])))
-        );
+        // Tags that end get their end date (typed, or the tag's usual length from today).
+        $citizen->syncTagsWithExpiry((array) $request->input('tags', []), (array) $request->input('tag_expires', []));
 
         // Owner Status follows the household the citizen is now in.
         Household::syncCitizenOwnership($citizen->fresh());
@@ -641,7 +648,7 @@ class CitizenController extends Controller
 
     public function show(Citizen $citizen)
     {
-        $citizen->load(['civilStatus', 'addressZone', 'approvalStatus', 'approvedBy', 'relation', 'tags',
+        $citizen->load(['civilStatus', 'addressZone', 'approvalStatus', 'approvedBy', 'relation', 'tags', 'allTags',
             'activeHold.placedBy', 'holds.placedBy', 'holds.liftedBy', 'holds.blotter']);
 
         $encrypted = [
@@ -729,7 +736,7 @@ class CitizenController extends Controller
         $show = array_values(array_intersect(array_keys(self::PDF_SECTIONS), (array) $request->input('sections', [])));
         if (! $show) $show = array_keys(self::PDF_SECTIONS);
 
-        $citizen->load(['civilStatus', 'addressZone', 'approvalStatus', 'relation', 'tags', 'activeHold']);
+        $citizen->load(['civilStatus', 'addressZone', 'approvalStatus', 'relation', 'tags', 'allTags', 'activeHold']);
         foreach (['mname', 'bplace', 'contact', 'email', 'complete_address',
                   'ic_email', 'ic_fullname', 'ic_contact', 'ic_address', 'ic_relationship'] as $field) {
             $citizen->$field = $this->safeDecrypt($citizen->$field);
@@ -817,7 +824,9 @@ class CitizenController extends Controller
             'currentFamily'    => $currentFamily,
             'currentHousehold' => $currentHousehold,
             'allTags'          => \App\Models\Tag::orderBy('name')->get(),
-            'citizenTagIds'    => $citizen->tags()->pluck('eb_tags.id')->toArray(),
+            'citizenTagIds'    => $citizen->allTags()->pluck('eb_tags.id')->toArray(),
+            // tag id => end date (Y-m-d) for tags that end, so the form shows and keeps them.
+            'citizenTagExpiry' => $citizen->allTags()->get()->mapWithKeys(fn ($t) => [$t->id => $t->pivot->expires_at ? substr($t->pivot->expires_at, 0, 10) : null])->filter()->all(),
         ]);
     }
 
@@ -1070,11 +1079,11 @@ class CitizenController extends Controller
             }
         }
 
-        $tagsBefore = $citizen->tags()->orderBy('name')->pluck('name')->all();
-        $citizen->tags()->sync(
-            array_filter(array_map('intval', (array) $request->input('tags', [])))
-        );
-        $tagsAfter = $citizen->tags()->orderBy('name')->pluck('name')->all();
+        // Every tag, ended ones too: an ended tag left ticked on the form is kept (it can be renewed by changing its date).
+        $tagLabel   = fn ($t) => $t->name . ($t->pivot->expires_at ? ' (until ' . \Carbon\Carbon::parse($t->pivot->expires_at)->format('M d, Y') . ')' : '');
+        $tagsBefore = $citizen->allTags()->orderBy('name')->get()->map($tagLabel)->all();
+        $citizen->syncTagsWithExpiry((array) $request->input('tags', []), (array) $request->input('tag_expires', []));
+        $tagsAfter  = $citizen->allTags()->orderBy('name')->get()->map($tagLabel)->all();
 
         if ($tagsBefore !== $tagsAfter) {
             ActivityLog::record('tags_updated', 'citizen', $citizen->id,
@@ -1157,6 +1166,10 @@ class CitizenController extends Controller
 
     public function inactive(Request $request)
     {
+        // The Archive is only for those who can archive or restore citizens.
+        abort_unless($request->user()?->canAny(['citizens.archive', 'citizens.restore']), 403,
+            'You do not have permission to open the Archive.');
+
         $search = $request->get('search');
 
         $citizens = Citizen::onlyInactive()
@@ -1233,7 +1246,7 @@ class CitizenController extends Controller
     public function activity(Request $request)
     {
         $user  = auth()->user();
-        $query = Citizen::with(['addressZone', 'activeHold', 'family.household', 'tags']);
+        $query = Citizen::with(['addressZone', 'activeHold', 'family.household', 'allTags']);
         $citizen = $request->filled('code')
             ? $query->where('qrcode', trim((string) $request->input('code')))->first()
             : $query->find((int) $request->input('id'));
@@ -1412,7 +1425,17 @@ class CitizenController extends Controller
                 // Optional income classification of the citizen's family
                 'income'     => \App\Support\IncomeClass::visibleTo($user) && $citizen->family
                     ? \App\Support\IncomeClass::describe($citizen->family) : null,
-                'tags'       => $citizen->tags->map(fn($t) => ['name' => $t->name, 'color' => $t->color])->values(),
+                // Ended tags too, marked so the panel can show "Expired" / "Renew soon" (date on hover).
+                'tags'       => $citizen->allTags->sortBy('name')->map(function ($t) {
+                    $end = $t->pivot->expires_at ? \Carbon\Carbon::parse($t->pivot->expires_at)->startOfDay() : null;
+                    return [
+                        'name'      => $t->name,
+                        'color'     => $t->color,
+                        'until_fmt' => $end?->format('M d, Y'),
+                        'days_left' => $end ? (int) now()->startOfDay()->diffInDays($end, false) : null,
+                        'ended'     => $end ? $end->lt(now()->startOfDay()) : false,
+                    ];
+                })->values(),
             ],
             'counts'  => $counts,
             'items'   => $items->sortByDesc('sort')->values(),

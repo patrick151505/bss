@@ -305,8 +305,9 @@
                 @endcan
             </div>
             <div class="p-5">
+                {{-- Filled by renderCitizenTags(): each tag with its end date, ended ones with Renew / Remove --}}
                 <div id="citizen-tags" class="flex flex-wrap gap-2 min-h-[32px]">
-                    @forelse($citizen->tags as $tag)
+                    @forelse($citizen->allTags as $tag)
                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold text-white"
                           style="background:{{ $tag->color }}">{{ $tag->name }}</span>
                     @empty
@@ -1421,7 +1422,7 @@
 @php
     $pdfSections = collect(\App\Http\Controllers\CitizenController::PDF_SECTIONS)
         ->reject(fn ($label, $key) => ($key === 'custom' && ! \App\Support\CitizenCustomFields::forDisplay($citizen))
-            || ($key === 'tags' && $citizen->tags->isEmpty())
+            || ($key === 'tags' && $citizen->allTags->isEmpty())
             || ($key === 'notes' && ! $citizen->note));
 @endphp
 <div id="pdf-export-modal" class="fc-modal hidden w-full h-full fixed top-0 start-0 z-50">
@@ -1567,12 +1568,20 @@
 
 <script>
 // ── Tags ─────────────────────────────────────────────────────────────
-const TAG_ALL_URL  = '{{ route('tags.all') }}';
-const TAG_SYNC_URL = '{{ route('citizens.tags.sync', $citizen->id) }}';
-const CSRF         = '{{ csrf_token() }}';
+const TAG_ALL_URL   = '{{ route('tags.all') }}';
+const TAG_SYNC_URL  = '{{ route('citizens.tags.sync', $citizen->id) }}';
+const TAG_ENDED_URL = '{{ url('citizens/' . $citizen->id . '/tags') }}';   // + /{tag}/ended
+const CSRF          = '{{ csrf_token() }}';
+const CAN_TAG       = @json(auth()->user()->can('citizens.tag'));
+const tagEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// The citizen's tags (ended ones included) with their end dates.
+let citizenTags     = @json(\App\Http\Controllers\TagController::forProfile($citizen));
 let allTags         = [];
-let selectedTagIds  = new Set({{ json_encode($citizen->tags->pluck('id')) }});
+// Ticked in Manage Tags: every tag the citizen has, ended ones too (so saving keeps them).
+let selectedTagIds  = new Set(citizenTags.map(t => t.id));
+// tag id => end date typed in Manage Tags
+let tagDates        = Object.fromEntries(citizenTags.filter(t => t.until).map(t => [t.id, t.until]));
 
 function openTagModal() {
     document.getElementById('tag-modal').classList.replace('hidden', 'flex');
@@ -1604,48 +1613,173 @@ function renderChecklist(q) {
         return;
     }
 
-    list.innerHTML = filtered.map(t => `
-        <label class="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer">
-            <input type="checkbox" value="${t.id}" ${selectedTagIds.has(t.id) ? 'checked' : ''}
-                   onchange="toggleTag(${t.id}, this.checked)"
-                   class="rounded border-gray-300 text-primary focus:ring-primary">
+    list.innerHTML = filtered.map(t => {
+        const on = selectedTagIds.has(t.id);
+        // A tag that ends: its end date, shown while ticked (clicking the date must not untick it).
+        const date = t.expires ? `
+            <div class="tag-date mt-1 flex items-center gap-2 ${on ? '' : 'hidden'}" onclick="if (event.target.tagName !== 'INPUT') event.preventDefault();">
+                <span class="text-xs text-gray-500 dark:text-gray-400">Ends on</span>
+                <input type="date" value="${tagEsc(tagDates[t.id] || t.default_expires_at)}" onchange="tagDates[${t.id}] = this.value"
+                       class="form-input py-1 text-xs w-40">
+            </div>` : '';
+        return `
+        <label class="flex items-start gap-3 px-2 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer">
+            <input type="checkbox" value="${t.id}" ${on ? 'checked' : ''}
+                   onchange="toggleTag(${t.id}, this.checked, this)"
+                   class="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary">
             <div class="flex flex-col gap-0.5 min-w-0">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold text-white w-fit"
-                      style="background:${t.color}">${t.name}</span>
-                ${t.description ? `<span class="text-xs text-gray-400 leading-snug">${t.description}</span>` : ''}
+                      style="background:${tagEsc(t.color)}">${tagEsc(t.name)}</span>
+                ${t.expire_label ? `<span class="text-[11px] text-gray-400"><i class="mgc_time_line"></i> Lasts ${tagEsc(t.expire_label)}</span>` : ''}
+                ${t.description ? `<span class="text-xs text-gray-400 leading-snug">${tagEsc(t.description)}</span>` : ''}
+                ${date}
             </div>
-        </label>
-    `).join('');
+        </label>`;
+    }).join('');
 }
 
-function toggleTag(id, checked) {
+function toggleTag(id, checked, el) {
     if (checked) selectedTagIds.add(id);
     else selectedTagIds.delete(id);
+    el?.closest('label').querySelector('.tag-date')?.classList.toggle('hidden', !checked);
 }
 
 function saveTags() {
     fetch(TAG_SYNC_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
-        body: JSON.stringify({ tag_ids: [...selectedTagIds] }),
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF },
+        body: JSON.stringify({
+            tag_ids: [...selectedTagIds],
+            expires: Object.fromEntries([...selectedTagIds].filter(id => tagDates[id]).map(id => [id, tagDates[id]])),
+        }),
     })
     .then(r => r.json())
     .then(data => {
+        if (!data.ok) { Swal.fire({ icon: 'error', title: 'Not saved', text: data.message || 'Please check the end dates.' }); return; }
         closeTagModal();
         renderCitizenTags(data.tags);
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Tags saved', showConfirmButton: false, timer: 2200 });
+        flashTags();
     });
 }
 
+// Each tag as a chip. Hover shows the date. Ended: "Expired" on the chip (faded) with
+// Renew or remove. Ending within 30 days: amber ring and "Renew soon".
 function renderCitizenTags(tags) {
+    citizenTags = tags;
+    selectedTagIds = new Set(tags.map(t => t.id));
+    tagDates = Object.fromEntries(tags.filter(t => t.until).map(t => [t.id, t.until]));
     const el = document.getElementById('citizen-tags');
     if (!tags.length) {
         el.innerHTML = '<span class="text-sm text-gray-400" id="no-tags-msg">No tags assigned yet.</span>';
         return;
     }
-    el.innerHTML = tags.map(t =>
-        `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold text-white"
-               style="background:${t.color}">${t.name}</span>`
-    ).join('');
+    el.innerHTML = tags.map(t => {
+        const soon = t.until && !t.ended && t.days_left <= 30;
+        let title = '', extra = '', ring = '';
+        if (t.ended) {
+            title = `Expired on ${t.until_fmt}`;
+            extra = `<span class="ms-1.5 px-1.5 py-0.5 rounded-full bg-white text-danger text-[10px] font-bold uppercase tracking-wide">Expired</span>`;
+        } else if (soon) {
+            title = `Ends on ${t.until_fmt} (${t.days_left === 0 ? 'today' : t.days_left + ' day' + (t.days_left === 1 ? '' : 's') + ' left'}). Needs renewal.`;
+            extra = `<span class="ms-1.5 px-1.5 py-0.5 rounded-full bg-white text-warning text-[10px] font-bold uppercase tracking-wide"><i class="mgc_alert_line"></i> Renew soon</span>`;
+            ring  = 'box-shadow:0 0 0 2px #fff,0 0 0 4px #E2A907;';
+        } else if (t.until) {
+            title = `Until ${t.until_fmt}`;
+            extra = `<i class="mgc_time_line ms-1 opacity-80"></i>`;
+        }
+        const chip = `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold text-white cursor-default ${t.ended ? 'opacity-60' : ''}"
+               style="background:${tagEsc(t.color)};${ring}" ${title ? `title="${tagEsc(title)}"` : ''}>${tagEsc(t.name)}${extra}</span>`;
+        const action = t.ended && CAN_TAG
+            ? ` <button type="button" onclick="endedTagAsk(${t.id})" class="text-[11px] text-primary hover:underline">Renew or remove</button>`
+            : '';
+        return `<span class="inline-flex items-center gap-1.5">${chip}${action}</span>`;
+    }).join('');
+}
+renderCitizenTags(citizenTags);
+
+// ── Ended tags: ask to remove or renew each time the page opens (Skip asks again next visit) ──
+function endedTagAsk(id, next = null) {
+    const t = citizenTags.find(x => x.id === id);
+    if (!t) { next?.(); return; }
+    Swal.fire({
+        icon: 'warning',
+        title: `"${tagEsc(t.name)}" has ended`,
+        html: `This tag ended on <b>${tagEsc(t.until_fmt)}</b>, so it no longer counts for discounts, ayuda, events or filters.<br><br>`
+            + `Remove it, or renew it if it still applies.`,
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonText: '<i class="mgc_delete_line"></i> Remove tag',
+        denyButtonText: '<i class="mgc_refresh_1_line"></i> Renew',
+        cancelButtonText: 'Skip for now',
+        reverseButtons: true,
+        didOpen: () => {
+            document.querySelector('.swal2-confirm').style.setProperty('background-color', '#fa5c7c', 'important');
+            document.querySelector('.swal2-deny').style.setProperty('background-color', '#727cf5', 'important');
+            document.querySelector('.swal2-cancel').style.setProperty('background-color', '#6c757d', 'important');
+        },
+    }).then(r => {
+        if (r.isConfirmed) endedTagDo(t, 'remove', null, next);
+        else if (r.isDenied) {
+            Swal.fire({
+                title: `Renew "${tagEsc(t.name)}"`,
+                html: 'Until when does it apply?',
+                input: 'date',
+                inputValue: t.renew_to,
+                inputAttributes: { min: new Date().toISOString().slice(0, 10) },
+                showCancelButton: true,
+                confirmButtonText: 'Renew',
+                reverseButtons: true,
+                inputValidator: v => !v ? 'Choose the new end date.' : null,
+                didOpen: () => {
+                    document.querySelector('.swal2-confirm').style.setProperty('background-color', '#727cf5', 'important');
+                    document.querySelector('.swal2-cancel').style.setProperty('background-color', '#6c757d', 'important');
+                },
+            }).then(r2 => { if (r2.isConfirmed) endedTagDo(t, 'renew', r2.value, next); else endedTagAsk(id, next); });
+        }
+        // Skip for now: go on to the next ended tag; this one is asked again next time the page opens.
+        else next?.();
+    });
+}
+// Briefly highlight the tags box after saving, so the change is easy to spot.
+function flashTags() {
+    const el = document.getElementById('citizen-tags');
+    if (!el) return;
+    el.style.transition = 'background-color .3s';
+    el.style.backgroundColor = 'rgba(10, 207, 151, .15)';
+    el.style.borderRadius = '.5rem';
+    setTimeout(() => { el.style.backgroundColor = ''; }, 1500);
+}
+
+function endedTagDo(t, action, date, next) {
+    fetch(`${TAG_ENDED_URL}/${t.id}/ended`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF },
+        body: JSON.stringify({ action, expires_at: date }),
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+        if (!ok) { Swal.fire({ icon: 'error', title: 'Not saved', text: d.message || 'Please try again.' }); return; }
+        renderCitizenTags(d.tags);
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: d.message, showConfirmButton: false, timer: 2200 })
+            .then(() => next?.());
+    });
+}
+// On every visit: one pop-up per ended tag, in turn, for staff who can manage tags.
+if (CAN_TAG) {
+    const ended = citizenTags.filter(t => t.ended).map(t => t.id);
+    const askFrom = i => { if (i < ended.length) endedTagAsk(ended[i], () => askFrom(i + 1)); };
+    // SweetAlert loads from a CDN at the end of the page: wait for the page to finish
+    // loading and for Swal to exist, or the pop-up silently never shows on a slow connection.
+    const startAsk = (tries = 0) => {
+        if (window.Swal) return askFrom(0);
+        if (tries < 50) setTimeout(() => startAsk(tries + 1), 200);
+    };
+    if (ended.length) {
+        if (document.readyState === 'complete') setTimeout(startAsk, 300);
+        else window.addEventListener('load', () => setTimeout(startAsk, 300));
+    }
 }
 
 // Close modal on backdrop click

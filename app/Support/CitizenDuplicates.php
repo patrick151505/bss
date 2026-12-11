@@ -146,7 +146,9 @@ class CitizenDuplicates
             'reason' => $c->dup_reason ?? 'Same name and birthday',
             'url'    => match ($status) {
                 'active'   => route('citizens.show', $c->id),
-                'archived' => route('citizens.inactive', ['search' => $c->lname . ' ' . $c->fname]),
+                // Link to the Archive only for those who may open it.
+                'archived' => auth()->user()?->canAny(['citizens.archive', 'citizens.restore'])
+                    ? route('citizens.inactive', ['search' => $c->lname . ' ' . $c->fname]) : null,
                 default    => null,
             },
         ];
@@ -159,7 +161,10 @@ class CitizenDuplicates
         $who  = "{$d['name']} ({$d['code']}), born {$d['bday']}";
 
         return match ($d['status']) {
-            'archived'   => "This person is already recorded but archived: {$who}. Restore them from the Archive instead of adding them again.",
+            'archived'   => "This person is already recorded but archived: {$who}. "
+                . (auth()->user()?->can('citizens.restore')
+                    ? 'Restore them from the Archive instead of adding them again.'
+                    : 'Ask someone who can restore citizens to bring them back from the Archive instead of adding them again.'),
             'other_zone' => "This person is already registered in a zone your account cannot see: {$who}. Ask an administrator to check.",
             default      => "This person is already in the citizens list: {$who}.",
         };

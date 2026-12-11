@@ -184,10 +184,13 @@
 @endif
 
 {{-- Tags --}}
-@if($citizen->tags->isNotEmpty() && $on('tags'))
+@if($citizen->allTags->isNotEmpty() && $on('tags'))
 <div class="sec">Tags</div>
 <div style="padding:6px 0">
-    @foreach($citizen->tags as $tag)<span class="tag" style="background:{{ $tag->color }}">{{ $tag->name }}</span>@endforeach
+    @foreach($citizen->allTags as $tag)
+        @php $tagEnd = $tag->pivot?->expires_at ? \Carbon\Carbon::parse($tag->pivot->expires_at) : null; @endphp
+        <span class="tag" style="background:{{ $tag->color }};{{ $tagEnd && $tagEnd->lt(today()) ? 'opacity:.55' : '' }}">{{ $tag->name }}@if($tagEnd) ({{ $tagEnd->lt(today()) ? 'Expired ' : 'until ' }}{{ $tagEnd->format('M d, Y') }})@endif</span>
+    @endforeach
 </div>
 @endif
 

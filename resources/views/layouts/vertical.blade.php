@@ -96,6 +96,7 @@
     {{-- Toasts for every create / update / delete (session flashes, form errors, failed saves). Before page scripts so they can call Toast.*. --}}
     @include('layouts.shared/toast')
     @stack('inline-scripts')
+    @include('layouts.shared/expired-tags-alert')
 
     <script>
     document.addEventListener('DOMContentLoaded', function () {

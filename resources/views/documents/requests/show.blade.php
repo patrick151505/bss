@@ -78,6 +78,7 @@
 
     {{-- Action buttons based on status --}}
     <div class="flex gap-2">
+        @can('documents.edit')
         @if($documentRequest->status === 'pending')
             <form action="{{ route('documents.requests.approve', $documentRequest) }}" method="POST">
                 @csrf @method('PATCH')
@@ -98,7 +99,10 @@
             </button>
         @endif
 
+        @endcan
+
         @if($documentRequest->status === 'released')
+            @can('documents.edit')
             <button onclick="requestPrint()"
                     class="btn bg-primary text-white flex items-center gap-2">
                 <i class="mgc_print_line"></i> Print
@@ -106,6 +110,7 @@
                     Printed <span id="print-count-num">{{ $documentRequest->print_count }}</span>×
                 </span>
             </button>
+            @endcan
             @can('documents.void')
             <button type="button" onclick="document.getElementById('void-modal').classList.remove('hidden')"
                     class="btn bg-danger/25 text-danger hover:bg-danger hover:text-white flex items-center gap-2">
@@ -318,12 +323,12 @@
                 <h6 class="font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-2">
                     <i class="mgc_quill_pen_line text-primary"></i> Certificate Preview
                 </h6>
-                @unless($documentRequest->isVoided())
+                @if(! $documentRequest->isVoided() && auth()->user()->can('documents.edit'))
                 <button onclick="requestPrint()"
                         class="btn border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 text-sm py-1.5 px-3 flex items-center gap-1">
                     <i class="mgc_print_line"></i> Print
                 </button>
-                @endunless
+                @endif
             </div>
 
             @if($preview)
@@ -378,8 +383,10 @@
             <div class="bg-gray-50 dark:bg-gray-800 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-8 text-center text-gray-400">
                 <i class="mgc_document_2_line text-3xl block mb-2"></i>
                 <p class="text-sm">No template set for this document type.</p>
+                @can('documents.edit')
                 <a href="{{ route('documents.types.edit', $documentRequest->document_type_id) }}"
                    class="text-primary text-xs hover:underline mt-1 inline-block">Edit Template →</a>
+                @endcan
             </div>
             @endif
         </div>
@@ -688,7 +695,18 @@ function doCountedPrint() {
     adjustPrintCount(1)
         .then(data => { setPrintCount(data.print_count); })
         .catch(() => {})
-        .finally(() => { window.print(); });
+        .finally(() => { printWhenClear(); });
+}
+
+// Open the print dialog only once the "Print this document?" pop-up has fully closed.
+// While a SweetAlert pop-up is still on screen (even fading out), its print styles hide
+// the whole page, so the print came out blank.
+function printWhenClear(tries = 0) {
+    if (document.body.classList.contains('swal2-shown') && tries < 40) {
+        setTimeout(() => printWhenClear(tries + 1), 50);
+        return;
+    }
+    window.print();
 }
 
 // Print button → confirm first, then count + print.

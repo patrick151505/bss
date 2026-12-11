@@ -60,8 +60,15 @@
         </div>
         @endif
 
+        @php $canEdit = auth()->user()->can('settings.edit'); @endphp
+        @unless($canEdit)
+        <div class="mb-4 p-3 rounded-lg bg-gray-100 dark:bg-gray-700/50 text-xs text-gray-500 dark:text-gray-400 flex gap-2 items-center">
+            <i class="mgc_eye_line text-base"></i> View only. Ask an administrator to change these settings.
+        </div>
+        @endunless
         <form action="{{ route('settings.update') }}" method="POST" enctype="multipart/form-data">
             @csrf
+            <fieldset @unless($canEdit) disabled @endunless>
 
             <div class="grid grid-cols-12 gap-6">
 
@@ -415,6 +422,7 @@
             </div>
 
             {{-- Save --}}
+            @if($canEdit)
             <div class="card">
                 <div class="p-6">
                     <button type="submit" class="btn bg-primary text-white w-full">
@@ -422,10 +430,12 @@
                     </button>
                 </div>
             </div>
+            @endif
 
                 </div>
 
             </div>
+            </fieldset>
         </form>
 
     </div>

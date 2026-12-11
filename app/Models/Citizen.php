@@ -214,9 +214,53 @@ class Citizen extends Model
         return $this->hasMany(CitizenId::class, 'citizen_id');
     }
 
+    /**
+     * Tags in force: a tag past its end date is left out, so it no longer counts anywhere
+     * (filters, discounts, ayuda, events, exports, the ID). Use allTags() to see ended ones too.
+     */
     public function tags()
     {
-        return $this->belongsToMany(Tag::class, 'eb_citizen_tag', 'citizen_id', 'tag_id');
+        return $this->belongsToMany(Tag::class, 'eb_citizen_tag', 'citizen_id', 'tag_id')
+            ->withPivot('expires_at', 'created_at')
+            ->where(fn ($q) => $q->whereNull('eb_citizen_tag.expires_at')
+                ->orWhere('eb_citizen_tag.expires_at', '>=', now()->toDateString()));
+    }
+
+    /** Every tag the citizen has, including ones past their end date (profile, edit form). */
+    public function allTags()
+    {
+        return $this->belongsToMany(Tag::class, 'eb_citizen_tag', 'citizen_id', 'tag_id')
+            ->withPivot('expires_at', 'created_at');
+    }
+
+    /** Tags past their end date, waiting for staff to remove or renew them. */
+    public function expiredTags()
+    {
+        return $this->allTags()->where('eb_citizen_tag.expires_at', '<', now()->toDateString());
+    }
+
+    /**
+     * Set the citizen's tags from a form: $ids are the ticked tags, $dates the end dates typed
+     * (tag id => Y-m-d). A tag that ends keeps its current end date unless a new one is typed,
+     * and a newly added one gets its usual length from today. Tags that don't end have no date.
+     * Returns the sync() result (attached / detached / updated ids).
+     */
+    public function syncTagsWithExpiry(array $ids, array $dates = []): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $current = $this->allTags()->get()->keyBy('id');
+        $map = [];
+        foreach (Tag::whereIn('id', $ids)->get() as $tag) {
+            $date = null;
+            if ($tag->expires) {
+                $typed = $dates[$tag->id] ?? null;
+                $date = ($typed && preg_match('/^\d{4}-\d{2}-\d{2}$/', $typed))
+                    ? $typed
+                    : ($current->get($tag->id)?->pivot->expires_at ?? $tag->defaultExpiry()?->toDateString());
+            }
+            $map[$tag->id] = ['expires_at' => $date ? substr((string) $date, 0, 10) : null];
+        }
+        return $this->allTags()->sync($map);
     }
 
     /** Every hold ever placed on this citizen, newest first. */

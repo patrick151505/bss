@@ -175,6 +175,10 @@ Route::middleware('auth')->group(function () {
     Route::post('citizens/{citizen}/tags', [TagController::class, 'assignToCitizen'])
         ->middleware('can:citizens.tag')
         ->name('citizens.tags.sync');
+    // A tag past its end date: remove or renew it (pop-up on the citizen's page).
+    Route::post('citizens/{citizen}/tags/{tag}/ended', [TagController::class, 'ended'])
+        ->middleware('can:citizens.tag')
+        ->name('citizens.tags.ended');
 
     // Tags management
     Route::get('tags', [TagController::class, 'index'])->middleware('can:tags.view')->name('tags.index');
@@ -304,11 +308,14 @@ Route::middleware('auth')->group(function () {
         // create/store must be registered BEFORE show — otherwise the
         // "blotters/{blotter}" wildcard matches "blotters/create" and 404s.
         // Reports and list exports — fixed paths before "blotters/{blotter}".
-        Route::get('blotters/reports', [\App\Http\Controllers\BlotterReportController::class, 'index'])->name('blotters.reports');
-        Route::get('blotters/reports/print', [\App\Http\Controllers\BlotterReportController::class, 'print'])->name('blotters.reports.print');
-        Route::get('blotters/reports/csv', [\App\Http\Controllers\BlotterReportController::class, 'csv'])->name('blotters.reports.csv');
-        Route::get('blotters/list/print', [\App\Http\Controllers\BlotterReportController::class, 'listPrint'])->name('blotters.list.print');
-        Route::get('blotters/list/csv', [\App\Http\Controllers\BlotterReportController::class, 'listCsv'])->name('blotters.list.csv');
+        // Reports page, its print/CSV, and list exports — blotter.reports.
+        Route::middleware('can:blotter.reports')->group(function () {
+            Route::get('blotters/reports', [\App\Http\Controllers\BlotterReportController::class, 'index'])->name('blotters.reports');
+            Route::get('blotters/reports/print', [\App\Http\Controllers\BlotterReportController::class, 'print'])->name('blotters.reports.print');
+            Route::get('blotters/reports/csv', [\App\Http\Controllers\BlotterReportController::class, 'csv'])->name('blotters.reports.csv');
+            Route::get('blotters/list/print', [\App\Http\Controllers\BlotterReportController::class, 'listPrint'])->name('blotters.list.print');
+            Route::get('blotters/list/csv', [\App\Http\Controllers\BlotterReportController::class, 'listCsv'])->name('blotters.list.csv');
+        });
         Route::resource('blotters', BlotterController::class)->only(['create', 'store'])->middleware('can:blotter.create');
         // Paper-ready report (standalone page, opens the print dialog).
         Route::get('blotters/{blotter}/print', [BlotterController::class, 'print'])->name('blotters.print');
@@ -330,11 +337,14 @@ Route::middleware('auth')->group(function () {
     Route::middleware('can:health.view')->group(function () {
         Route::get('health/patients', [\App\Http\Controllers\HealthCheckupController::class, 'patients'])->middleware('can:health.create')->name('health.patients');
         // Reports and list exports — fixed paths before "health/{checkup}".
-        Route::get('health/reports', [\App\Http\Controllers\HealthReportController::class, 'index'])->name('health.reports');
-        Route::get('health/reports/print', [\App\Http\Controllers\HealthReportController::class, 'print'])->name('health.reports.print');
-        Route::get('health/reports/csv', [\App\Http\Controllers\HealthReportController::class, 'csv'])->name('health.reports.csv');
-        Route::get('health/list/print', [\App\Http\Controllers\HealthCheckupController::class, 'listPrint'])->name('health.list.print');
-        Route::get('health/list/csv', [\App\Http\Controllers\HealthCheckupController::class, 'listCsv'])->name('health.list.csv');
+        // Reports page, its print/CSV, and list exports — health.reports.
+        Route::middleware('can:health.reports')->group(function () {
+            Route::get('health/reports', [\App\Http\Controllers\HealthReportController::class, 'index'])->name('health.reports');
+            Route::get('health/reports/print', [\App\Http\Controllers\HealthReportController::class, 'print'])->name('health.reports.print');
+            Route::get('health/reports/csv', [\App\Http\Controllers\HealthReportController::class, 'csv'])->name('health.reports.csv');
+            Route::get('health/list/print', [\App\Http\Controllers\HealthCheckupController::class, 'listPrint'])->name('health.list.print');
+            Route::get('health/list/csv', [\App\Http\Controllers\HealthCheckupController::class, 'listCsv'])->name('health.list.csv');
+        });
         // "create" before "{checkup}" so the wildcard doesn't swallow it.
         Route::resource('health', \App\Http\Controllers\HealthCheckupController::class)->parameters(['health' => 'checkup'])->only(['create', 'store'])->middleware('can:health.create');
         Route::resource('health', \App\Http\Controllers\HealthCheckupController::class)->parameters(['health' => 'checkup'])->only(['index', 'show']);

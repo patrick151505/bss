@@ -46,7 +46,8 @@
 <div class="grid grid-cols-12 gap-6">
 
     {{-- ── Left: Zone List ── --}}
-    <div class="col-span-12 lg:col-span-8 flex flex-col gap-6">
+    @php $canZoneForm = auth()->user()->canAny(['addresses.create', 'addresses.edit']); @endphp
+    <div class="col-span-12 {{ $canZoneForm ? 'lg:col-span-8' : '' }} flex flex-col gap-6">
         <div class="card">
             <div class="card-header flex items-center justify-between">
                 <h5 class="card-title"><i class="mgc_map_line me-2 text-primary"></i>Zones / Areas</h5>
@@ -83,7 +84,9 @@
                             <th class="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Required Fields</th>
                             <th class="px-5 py-3 text-center text-xs font-medium text-gray-500 uppercase dark:text-gray-400 w-20">Citizens</th>
                             <th class="px-5 py-3 text-center text-xs font-medium text-gray-500 uppercase dark:text-gray-400 w-24">Status</th>
+                            @can('addresses.edit')
                             <th class="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-400 w-20">Actions</th>
+                            @endcan
                         </tr>
                     </thead>
                     <tbody id="zone-rows" class="divide-y divide-gray-100 dark:divide-gray-700">
@@ -162,6 +165,7 @@
                                     </span>
                                 @endif
                             </td>
+                            @can('addresses.edit')
                             <td class="px-5 py-3 text-right">
                                 <div class="flex justify-end gap-1">
                                     <button onclick="editZone({{ $addr->id }}, {{ json_encode($addr->description) }}, {{ $addr->is_subd }}, {{ json_encode($addr->rules_required ?? '') }}, {{ json_encode($addr->fieldTypes()) }})"
@@ -178,12 +182,13 @@
                                     </form>
                                 </div>
                             </td>
+                            @endcan
                         </tr>
                         @empty
                         <tr>
                             <td colspan="7" class="px-5 py-12 text-center text-gray-400">
                                 <i class="mgc_map_line text-4xl mb-2 block opacity-30"></i>
-                                No zones yet. Add one on the right.
+                                No zones yet.@if($canZoneForm) Add one on the right.@endif
                             </td>
                         </tr>
                         @endforelse
@@ -193,7 +198,8 @@
         </div>
     </div>
 
-    {{-- ── Right: Add / Edit Form ── --}}
+    {{-- ── Right: Add / Edit Form (only for those who may add or change zones) ── --}}
+    @if($canZoneForm)
     <div class="col-span-12 lg:col-span-4">
         <div class="card" id="form-card">
             <div class="card-header flex items-center justify-between">
@@ -298,6 +304,7 @@
             </div>
         </div>
     </div>
+    @endif
 
 </div>
 
@@ -355,6 +362,7 @@ function sortZonesAz() {
 }
 </script>
 @endcan
+@if($canZoneForm)
 <script>
 let editingId = null;
 
@@ -442,4 +450,5 @@ function cancelEdit() {
 }
 
 </script>
+@endif
 @endpush

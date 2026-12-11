@@ -1,8 +1,13 @@
 {{--
     Reusable tags card for create/edit forms.
     Requires: $allTags (Collection), $selectedTagIds (array of ints, default [])
+    Optional: $tagExpiry (tag id => Y-m-d end date the citizen already has)
 --}}
-@php $selectedTagIds = $selectedTagIds ?? []; @endphp
+@php
+    $selectedTagIds = array_map('intval', $selectedTagIds ?? []);
+    $tagExpiry      = $tagExpiry ?? [];
+    $todayStr       = now()->toDateString();
+@endphp
 
 @if($allTags->isNotEmpty())
 <div class="card">
@@ -30,11 +35,31 @@
                 <input type="checkbox" name="tags[]" value="{{ $tag->id }}"
                        {{ in_array($tag->id, $selectedTagIds) ? 'checked' : '' }}
                        class="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary shrink-0">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold text-white"
                           style="background:{{ $tag->color }}">{{ $tag->name }}</span>
+                    @if($tag->expires)<span class="text-[11px] text-gray-400 ms-1"><i class="mgc_time_line"></i> {{ $tag->expire_label }}</span>@endif
                     @if($tag->description)
                     <p class="text-xs text-gray-400 mt-0.5 leading-snug">{{ $tag->description }}</p>
+                    @endif
+                    @if($tag->expires)
+                    @php
+                        $has   = $tagExpiry[$tag->id] ?? null;
+                        $until = old('tag_expires.' . $tag->id, $has ?? $tag->default_expires_at);
+                        $ended = $has && $has < $todayStr;
+                    @endphp
+                    {{-- End date: shown while ticked. Clicking inside must not untick the box. --}}
+                    <div class="tag-expiry-field mt-1.5 {{ in_array($tag->id, $selectedTagIds) ? '' : 'hidden' }}" onclick="if (event.target.tagName !== 'INPUT') event.preventDefault();">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-gray-500 dark:text-gray-400">Ends on</span>
+                            <input type="date" name="tag_expires[{{ $tag->id }}]" value="{{ $until }}"
+                                   data-default="{{ $tag->default_expires_at }}"
+                                   class="form-input py-1 text-xs w-40 {{ $ended ? 'border-danger' : '' }}">
+                        </div>
+                        @if($ended)
+                        <p class="text-[11px] text-danger mt-1">Ended {{ \Carbon\Carbon::parse($has)->format('M d, Y') }}. Change the date to renew it, or untick to remove it.</p>
+                        @endif
+                    </div>
                     @endif
                 </div>
             </label>
@@ -56,6 +81,10 @@
 
     document.querySelectorAll('#tag-card-list input[type=checkbox]').forEach(cb => {
         cb.addEventListener('change', updateCount);
+        // A tag that ends: show its end date while ticked.
+        cb.addEventListener('change', () => {
+            cb.closest('.tag-card-item').querySelector('.tag-expiry-field')?.classList.toggle('hidden', !cb.checked);
+        });
     });
 
     updateCount();

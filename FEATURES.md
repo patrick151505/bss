@@ -21,6 +21,8 @@ Extra control for documents: each document type can be limited to certain roles 
 
 Note: Staff and Viewer can open the Users, Roles, Settings and Activity Log pages in read-only mode. If that is not wanted, remove those "view" permissions from the role.
 
+Menu and buttons follow the permissions: a sidebar link shows only when the role may open that page, and Add / Edit / Delete / Print / Export buttons show only with the matching permission (pages without the edit permission are view only). The Settings link appears for anyone who may open any Settings section (including only Paper Templates, the ID Template or Login History) and lands on the first one they may open. Registration Links, Kiosks and Backups stay Super Admin only.
+
 ---
 
 ## Modules
@@ -61,7 +63,7 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - "Today's activity" feed of what staff did.
 - Weekly activity chart (last 7 days), actions per module (last 30 days), and actions per staff member.
 
-**Roles:** every logged-in user.
+**Roles:** needs the **Activity Dashboard** permission (every existing role has it). Without it the menu hides Activity and, after logging in, the user lands on the first page their role may open.
 
 **Status: Complete**
 
@@ -94,12 +96,12 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - **Archive and restore**: move citizens out of the active list (for example, moved away or deceased) and bring them back later.
 - **Hold**: block a citizen from being issued any documents until the hold is lifted. A reason is required and it is recorded.
 - **Voter verification expires** after the Barangay ID validity (Settings → General Info). A voter counts as verified once they have a precinct number; after that period they show as "Expired — re-verify" on the profile, under the "Re-verify due" card and the Voter verification filter, and must be checked against the COMELEC master list before their next document (see Documents).
-- **Tags**: colored labels (for example "4Ps", "Indigent", "Scholar") that can be attached to citizens and used as filters.
+- **Tags**: colored labels (for example "4Ps", "Indigent", "Scholar") that can be attached to citizens and used as filters. A tag can **end** after a set number of days, weeks, months or years from tagging (e.g. Pregnant: 9 months), or **on a set date** that is the same for everyone (changing that date moves it for every citizen with the tag). Each citizen's tag then has an end date (filled in, changeable on Add / Edit Citizen and Manage Tags; bulk tagging uses the usual length). Ended tags stay visible: on the citizen page, the Citizens list (table, cards, side panels), Birthdays and the profile PDF the tag itself shows **Expired** when it has ended (faded) and **Renew soon** with an amber outline when it ends within 30 days; hovering over the tag shows the date. An ended tag stops counting everywhere (filters, discounts, ayuda, events, exports, ID) and opening the citizen asks to **Remove**, **Renew** (new end date) or **Skip for now**, which asks again on the next visit. Staff who can manage tags also get a pop-up on the Citizens page listing all citizens with an expired tag (click a name to fix it); **Skip for now** closes it until the Citizens page is opened or refreshed again, and it stops once every expired tag is renewed or removed. The Tags page shows per tag how many are ending within 30 days or already ended. Setting a tag back to Never clears all its end dates.
 - **Export** the citizen list to **CSV (Excel)** or **PDF**, with a choice of columns. It follows the filters currently applied.
 - **Import CSV** (Citizens → Import CSV): download a template, fill it in Excel or Google Sheets (one person per row), and upload it. Every row is checked first with the same rules as the Add Citizen form (Settings → Citizen Fields, zone block/lot rules, duplicate check), and a check page lists ready rows, rows that may already be recorded, and rows with problems by row number. Nothing is saved until Import is pressed; rows with problems are skipped. Household details and photos are not imported. Imported people are saved as Approved when the user can approve, otherwise as Pending. A file from Export can be imported too.
 - Approval status field on each citizen. Some features (event check-in, bulk attendance) only include citizens marked as approved.
 
-**Roles:** each action has its own permission: view, create (also Register Minor), edit, **approve** (set the approval status; without it a new record is saved as Pending and edits keep the current status), **tag** (assign tags), export, **import** (Import CSV; Super Admin only by default), archive (set inactive), restore, hold, and **demographics** (the dashboard). Viewer has view and demographics; Staff has everything except archive, restore and hold; Super Admin has all. On the Roles page these sit in one **Citizens** box with rows for Records, Barangay IDs, Birthdays, Households and Tags.
+**Roles:** each action has its own permission: view, create (also Register Minor), edit, **approve** (set the approval status; without it a new record is saved as Pending and edits keep the current status), **tag** (assign tags), export, **import** (Import CSV; Super Admin only by default), archive (set inactive), restore, hold, and **demographics** (the dashboard). Viewer has view and demographics; Staff has everything except archive, restore and hold; Super Admin has all. The **Archive** page (archived citizens) is shown only to users with archive or restore. On the Roles page these sit in one **Citizens** box with rows for Records, Barangay IDs, Birthdays, Households and Tags.
 
 **Status: Complete**
 
@@ -209,7 +211,7 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - Search and filter the case list. **Print / PDF and Export CSV** of the list as filtered: case no., dates, type, location, complainants, respondents, status (settled date, referred to), days open or to settle, number of actions and the last one, attending officer, narrative and remarks.
 - **Reports** (Blotter → Reports): this month, last month, this quarter, this year or custom dates filed, with zone (where a party lives) and type filters. Shows cases filed, still open, settled, referred, dismissed, closed, settlement rate and average days to settle; by status; by type; per zone (a case with parties from two zones counts in both, cases with only non-residents are listed apart); **open cases waiting** (all open cases by days since filing: 15 or less, 16 to 30, 31 to 60, more than 60); hearings and other actions by outcome; **people named in more than one case**; per month. Print / PDF (Prepared by / Noted by the Punong Barangay) or Export CSV. Printing and exporting are recorded in the Activity Logs.
 
-**Roles:** view, print and reports (all roles); add and edit (Staff, Super Admin); delete (Super Admin); placing or lifting a hold needs the citizens *hold* permission (Super Admin by default).
+**Roles:** view and print a case (all roles); **reports** — the Reports page, its print and CSV, and the list Print / PDF and Export CSV (all roles; can be taken away per role); add and edit, including status and actions/hearings (Staff, Super Admin); delete (Super Admin); placing or lifting a hold needs the citizens *hold* permission (Super Admin by default).
 
 **Status: Complete**
 
@@ -252,7 +254,7 @@ Status key: **Complete** = works end to end. **Partially working** = usable, but
 - Citizen profile: a **Health** tab with all their check-ups and a "New check-up" button. Check-ups also appear in **All Transactions** on the Citizens page.
 - Every change is recorded in the Activity Logs.
 
-**Roles:** health records are private, so the **Viewer role cannot see them**. View, add and edit: Staff and Super Admin. **Dispense** (give medicines from stock): Super Admin. Delete: Super Admin. Deleting a check-up does not put the medicines back in stock.
+**Roles:** health records are private, so the **Viewer role cannot see them**. View, add and edit: Staff and Super Admin. **Reports** (the Reports page, its print and CSV, and the list Print / PDF and Export CSV): Staff and Super Admin. **Dispense** (give medicines from stock): Super Admin. Delete: Super Admin. Deleting a check-up does not put the medicines back in stock.
 
 **Status: Complete**
 

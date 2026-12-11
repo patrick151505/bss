@@ -77,6 +77,7 @@
                 <i class="mgc_trophy_line"></i> Winners
             </a>
             @endif
+            @can('events.edit')
             <button id="btn-toggle-status" onclick="toggleStatus()"
                 class="btn bg-dark/25 text-slate-900 dark:text-slate-200 hover:bg-dark hover:text-white text-sm gap-1.5">
                 <i class="mgc_power_line"></i>
@@ -86,10 +87,13 @@
                 class="btn bg-warning/25 text-warning hover:bg-warning hover:text-white text-sm gap-1.5">
                 <i class="mgc_edit_line"></i> Edit
             </a>
+            @endcan
+            @can('events.delete')
             <button onclick="deleteEvent()"
                 class="btn bg-danger/25 text-danger hover:bg-danger hover:text-white text-sm">
                 <i class="mgc_delete_line"></i>
             </button>
+            @endcan
         </div>
     </div>
 </div>
@@ -97,7 +101,8 @@
 {{-- ── Attendance panel (full width) ── --}}
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
-    {{-- QR + Manual (left col) --}}
+    {{-- QR + Manual (left col) — checking people in needs events.edit --}}
+    @can('events.edit')
     <div class="space-y-5">
 
         {{-- QR Check-in --}}
@@ -159,8 +164,10 @@
 
     </div>
 
-    {{-- Attendance Log (right 2 cols) --}}
-    <div class="lg:col-span-2">
+    @endcan
+
+    {{-- Attendance Log (right 2 cols; full width for view-only users) --}}
+    <div class="{{ auth()->user()->can('events.edit') ? 'lg:col-span-2' : 'lg:col-span-3' }}">
         <div class="card h-full flex flex-col">
             <div class="flex items-center gap-3 px-5 py-3 bg-gray-50 dark:bg-gray-700 border-b border-gray-100 dark:border-gray-600 shrink-0">
                 <i class="mgc_list_check_3_line text-gray-500"></i>
@@ -360,6 +367,7 @@ const ROUTES = {
     destroy:        '{{ route('events.destroy', $event) }}',
 };
 const CSRF = '{{ csrf_token() }}';
+const CAN_EDIT = @json(auth()->user()->can('events.edit'));
 
 let manualPage  = 1;
 let attPage     = 1;
@@ -370,6 +378,7 @@ let bulkPreviewData = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     loadAttendance(1);
+    if (!CAN_EDIT) return;
     document.getElementById('qr-input').addEventListener('keydown', e => {
         if (e.key === 'Enter') doQrCheckin();
     });
@@ -559,10 +568,10 @@ async function loadAttendance(page = 1) {
                 <p class="text-xs text-gray-400">${a.time_in}${a.zone ? ' · ' + a.zone : ''}</p>
             </div>
             ${methodBadge(a.method)}
-            <button onclick="removeAttendance(${a.id})"
+            ${CAN_EDIT ? `<button onclick="removeAttendance(${a.id})"
                 class="opacity-0 group-hover:opacity-100 transition-opacity btn bg-danger/20 text-danger hover:bg-danger hover:text-white text-xs py-1 px-2 shrink-0">
                 <i class="mgc_close_line"></i>
-            </button>
+            </button>` : ''}
         </div>
     `).join('');
 

@@ -8,6 +8,7 @@
 ])
 
 @section('content')
+@php $canEdit = auth()->user()->can('settings.edit'); @endphp
 
 <div class="grid grid-cols-12 gap-6">
 
@@ -69,7 +70,9 @@
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Description</th>
                                 <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">Status</th>
+                                @if($canEdit)
                                 <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Actions</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
@@ -92,6 +95,7 @@
                                         <span class="px-2 py-0.5 rounded-full text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 font-medium">Inactive</span>
                                     @endif
                                 </td>
+                                @if($canEdit)
                                 <td class="px-4 py-3 text-center">
                                     <div class="flex items-center justify-center gap-2">
                                         <button type="button"
@@ -105,10 +109,9 @@
                                             title="Edit">
                                             <i class="mgc_edit_2_line text-base"></i>
                                         </button>
-                                        <form action="{{ route('officials.destroy', $official) }}" method="POST"
-                                            onsubmit="return confirm('Remove {{ addslashes($official->name) }} from officials?')">
+                                        <form action="{{ route('officials.destroy', $official) }}" method="POST" id="del-official-{{ $official->id }}">
                                             @csrf @method('DELETE')
-                                            <button type="submit"
+                                            <button type="button" onclick="confirmDeleteOfficial({{ $official->id }}, @js($official->name))"
                                                 class="text-danger hover:text-danger/80 text-sm"
                                                 title="Delete">
                                                 <i class="mgc_delete_2_line text-base"></i>
@@ -116,6 +119,7 @@
                                         </form>
                                     </div>
                                 </td>
+                                @endif
                             </tr>
                             @endforeach
                         </tbody>
@@ -129,6 +133,7 @@
     <div class="col-span-12 lg:col-span-4 flex flex-col gap-6">
 
         {{-- Add Form --}}
+        @if($canEdit)
         <div class="card" id="add-card">
             <div class="card-header">
                 <h5 class="card-title"><i class="mgc_add_circle_line me-2 text-primary"></i>Add Official</h5>
@@ -172,6 +177,11 @@
                 </button>
             </form>
         </div>
+        @else
+        <div class="card p-4 text-xs text-gray-500 dark:text-gray-400 flex gap-2 items-center">
+            <i class="mgc_eye_line text-base"></i> View only. Ask an administrator to add or change officials.
+        </div>
+        @endif
 
         {{-- Tip card --}}
         <div class="card bg-primary/5 border border-primary/20">
@@ -257,6 +267,20 @@
 
 @section('script')
 <script>
+function confirmDeleteOfficial(id, name) {
+    Swal.fire({
+        title: 'Remove official?',
+        text: name + ' will be removed from the officials list.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, remove',
+        reverseButtons: true,
+        didOpen: () => {
+            document.querySelector('.swal2-confirm').style.setProperty('background-color', '#fa5c7c', 'important');
+        },
+    }).then(r => { if (r.isConfirmed) document.getElementById('del-official-' + id).submit(); });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
     const modal    = document.getElementById('edit-modal');
     const form     = document.getElementById('edit-form');
@@ -273,7 +297,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.edit-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const id = btn.dataset.id;
-            form.action = `/settings/officials/${id}`;
+            form.action = @json(url('settings/officials')) + '/' + id;
 
             document.getElementById('edit-name').value        = btn.dataset.name;
             document.getElementById('edit-position').value    = btn.dataset.position;

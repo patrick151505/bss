@@ -32,19 +32,23 @@
 </div>
 @endif
 
+@can('documents.create')
 <div class="flex items-center justify-end mb-6">
     <a href="{{ route('documents.templates.create') }}" class="btn bg-primary text-white flex items-center gap-2">
         <i class="mgc_add_line"></i> New Template
     </a>
 </div>
+@endcan
 
 @if($templates->isEmpty())
 <div class="card p-12 text-center">
     <i class="mgc_paper_line text-5xl text-gray-300 dark:text-gray-600 block mb-3"></i>
     <p class="text-gray-500 text-sm">No paper templates yet.</p>
+    @can('documents.create')
     <a href="{{ route('documents.templates.create') }}" class="btn bg-primary text-white mt-4 inline-flex items-center gap-2">
         <i class="mgc_add_line"></i> Create First Template
     </a>
+    @endcan
 </div>
 @else
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -105,11 +109,15 @@
                 <i class="mgc_time_line"></i> Updated {{ $tpl->updated_at->diffForHumans() }}
             </div>
 
+            @canany(['documents.edit', 'documents.create'])
             <div class="flex gap-2 mt-auto pt-2 border-t border-gray-100 dark:border-gray-700">
+                @can('documents.edit')
                 <a href="{{ route('documents.templates.edit', $tpl) }}"
                    class="btn border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 text-sm py-1.5 px-3 flex items-center gap-1 flex-1 justify-center">
                     <i class="mgc_edit_2_line"></i> Edit
                 </a>
+                @endcan
+                @can('documents.create')
                 <form action="{{ route('documents.templates.duplicate', $tpl) }}" method="POST">
                     @csrf
                     <button type="submit" title="Duplicate this template"
@@ -117,6 +125,8 @@
                         <i class="mgc_copy_line"></i>
                     </button>
                 </form>
+                @endcan
+                @can('documents.edit')
                 <form action="{{ route('documents.templates.toggle', $tpl) }}" method="POST">
                     @csrf @method('PATCH')
                     @if($tpl->is_active)
@@ -131,7 +141,9 @@
                     </button>
                     @endif
                 </form>
+                @endcan
             </div>
+            @endcanany
         </div>
     </div>
     @endforeach

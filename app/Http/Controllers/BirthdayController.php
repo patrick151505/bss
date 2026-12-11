@@ -324,7 +324,7 @@ class BirthdayController extends Controller
     private function buildQuery(array $months, string $voters, string $is_pwd, string $senior, string $soloparents, array $tags = [])
     {
         return $this->filteredQuery($voters, $is_pwd, $senior, $soloparents, $tags)
-            ->with(['addressZone', 'civilStatus', 'tags'])
+            ->with(['addressZone', 'civilStatus', 'tags', 'allTags'])
             ->whereIn('eb_citizen.bday_month', $months)
             ->orderBy('eb_citizen.bday_month')
             ->orderBy('eb_citizen.bday_day')

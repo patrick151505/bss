@@ -9,7 +9,7 @@
     @if($c->is_soloparents)
         <span class="text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 rounded px-1.5 py-0.5">Solo Parent</span>
     @endif
-    @foreach($c->tags as $tag)
-        <span class="text-xs font-semibold text-white rounded px-1.5 py-0.5" style="background:{{ $tag->color }}">{{ $tag->name }}</span>
+    @foreach($c->allTags as $tag)
+        @include('citizens._tag_chip', ['class' => 'inline-flex items-center text-xs font-semibold text-white rounded px-1.5 py-0.5'])
     @endforeach
 </div>
