@@ -19,6 +19,16 @@
 return [
 
     [
+        'version' => '3.17',
+        'date'    => '2026-12-17',
+        'title'   => 'Control number on edited documents',
+        'summary' => 'The {{ doc_number }} control number now prints on documents whose text was edited before issuing.',
+        'changes' => [
+            ['type' => 'fixed', 'module' => 'Documents', 'text' => 'The control number ({{ doc_number }}) came out blank on documents whose text was edited on New Request before saving. The preview now shows the number it will most likely get, and the saved document always prints its real control number (and the OR number once released). Documents already saved this way keep the blank; issue them again if they need the number.'],
+        ],
+    ],
+
+    [
         'version' => '3.16',
         'date'    => '2026-12-11',
         'title'   => 'Document printing fix',

@@ -2058,7 +2058,11 @@ function confirmRequestSubmit() {
     // If the type allowed editing, capture the edited body into the form.
     const editable = document.getElementById('editable-body');
     if (editable) {
-        document.getElementById('body_override_input').value = editable.innerHTML;
+        // Values given only on save (control no., OR no.) are shown as locked markers in the
+        // preview: put their placeholder back so the saved document fills them in.
+        const copy = editable.cloneNode(true);
+        copy.querySelectorAll('[data-ph]').forEach(el => el.replaceWith('{' + '{ ' + el.dataset.ph + ' }' + '}'));
+        document.getElementById('body_override_input').value = copy.innerHTML;
     }
 
     const form = document.getElementById('request-form');

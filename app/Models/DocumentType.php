@@ -278,6 +278,12 @@ class DocumentType extends Model
         });
     }
 
+    /** The number the next request of this type will most likely get (for previews; reserves nothing). */
+    public function peekNextNumber(): int
+    {
+        return (int) DocumentRequest::where('document_type_id', $this->id)->max('doc_number') + 1;
+    }
+
     /**
      * Format a sequence number into the display control number, e.g.
      * "BRG-00001". Falls back to a plain padded number when no prefix is set.

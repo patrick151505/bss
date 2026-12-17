@@ -258,6 +258,7 @@ class DocumentRequest extends Model
     // placeholders (e.g. a custom field's default_value) without a persisted request.
     public static function basePlaceholderMap(?Citizen $citizen, ?DocumentRequest $request = null): array
     {
+        $isDraft = $request && !$request->exists && $request->doc_number === null;
         $settings = Setting::instance();
         $now      = now();
 
@@ -317,8 +318,13 @@ class DocumentRequest extends Model
                                 ? '<img src="' . asset('storage/' . str_replace('public/', '', $settings->captain_signature)) . '" style="max-height:60px;" alt="Signature">'
                                 : '',
             'issued_by'    => auth()->user()?->name ?? '',
-            'or_number'    => $request?->or_number ?? '',
-            'doc_number'   => $request?->control_number ?? '',
+            // A preview of a request not yet saved has no control number (it is given on save)
+            // and no OR number (given at release). Show a locked marker instead, so an edited
+            // preview saved as the body keeps the {{ placeholder }} and is filled in later.
+            'or_number'    => $isDraft ? self::laterMarker('or_number', '') : ($request?->or_number ?? ''),
+            'doc_number'   => $isDraft
+                                ? self::laterMarker('doc_number', $request->documentType?->formatDocNumber($request->documentType->peekNextNumber()) ?? '')
+                                : ($request?->control_number ?? ''),
             'purpose'      => $request?->purpose ?? '',
             // The Remarks box on New Request (line breaks kept, HTML shown as text).
             'remarks'      => $request?->remarks ? nl2br(e($request->remarks)) : '',
@@ -329,6 +335,16 @@ class DocumentRequest extends Model
         ]
         // Fields the barangay added to citizens (Settings → Citizen Fields): {{ their_key }}
         + \App\Support\CitizenCustomFields::placeholders($citizen, 'F d, Y');
+    }
+
+    /**
+     * A value only known after saving, in a preview: a locked span the editor can't type into.
+     * When the edited preview is submitted, the page turns each span back into {{ key }}.
+     */
+    public static function laterMarker(string $key, string $shown): string
+    {
+        return '<span data-ph="' . e($key) . '" contenteditable="false" title="Filled in when the request is saved">'
+            . e($shown) . '</span>';
     }
 
     // Replace {{ tag }} placeholders in $text using the base map (+ optional extra tags).
