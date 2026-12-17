@@ -68,7 +68,9 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->filled('remember'))) {
+        // Never Laravel's remember cookie: it signed people back in for years with no
+        // password. "Keep me logged in" now means a PIN on this device (TrustedDevices).
+        if (! Auth::attempt($this->only('email', 'password'))) {
             $this->recordFailure();
 
             throw ValidationException::withMessages([

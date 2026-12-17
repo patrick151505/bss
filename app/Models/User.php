@@ -49,6 +49,25 @@ class User extends Authenticatable
     ];
 
     /**
+     * PIN devices are forgotten whenever the password changes (also "Sign out everywhere",
+     * which re-saves it) or the account is deactivated: the PIN only re-opens a session on
+     * a device that was verified with the current password.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            if ($user->wasChanged('password') || ($user->wasChanged('is_active') && !$user->is_active)) {
+                $user->trustedDevices()->delete();
+            }
+        });
+    }
+
+    public function trustedDevices()
+    {
+        return $this->hasMany(TrustedDevice::class);
+    }
+
+    /**
      * Selectable landing pages a user can be redirected to after login.
      * Keys are route names; each entry has the picker label and the permission
      * that guards that route (null = no permission required beyond being logged in).

@@ -775,6 +775,8 @@ Route::middleware('auth')->group(function () {
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile/info', [ProfileController::class, 'updateInfo'])->name('profile.update-info');
     Route::put('profile/password', [ProfileController::class, 'updatePassword'])->name('profile.update-password');
+    Route::delete('profile/devices/{device}', [ProfileController::class, 'destroyDevice'])->name('profile.devices.destroy');
+    Route::post('profile/sign-out-everywhere', [ProfileController::class, 'signOutEverywhere'])->middleware('throttle:5,1')->name('profile.sign-out-everywhere');
 
     // Inventory module — one permission set per area (see PermissionSeeder):
     // inventory_items / _categories / _releases / _rentals / _schedule.

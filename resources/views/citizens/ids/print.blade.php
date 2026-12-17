@@ -1038,5 +1038,7 @@ document.querySelectorAll('.resize').forEach(function(btn) {
 });
 </script>
 
+{{-- Auto-lock when idle: no overlay on this print page; it opens the lock page and comes back after unlocking --}}
+@include('layouts.shared/idle-lock', ['lockOverlay' => false])
 </body>
 </html>

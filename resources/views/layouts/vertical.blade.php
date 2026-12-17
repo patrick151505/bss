@@ -97,6 +97,8 @@
     @include('layouts.shared/toast')
     @stack('inline-scripts')
     @include('layouts.shared/expired-tags-alert')
+    {{-- Auto-lock when idle (Settings → General) --}}
+    @include('layouts.shared/idle-lock')
 
     <script>
     document.addEventListener('DOMContentLoaded', function () {

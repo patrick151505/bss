@@ -24,6 +24,27 @@ Route::get('/login', [AuthenticatedSessionController::class, 'create'])
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])
     ->middleware('guest');
 
+// ── PIN login on a trusted device (config/security.php) ──────────────────────
+Route::post('/login/pin', [\App\Http\Controllers\Auth\PinLoginController::class, 'login'])
+    ->middleware(['guest', 'throttle:30,1'])->name('login.pin');
+Route::post('/login/device/forget', [\App\Http\Controllers\Auth\PinLoginController::class, 'forget'])
+    ->middleware(['guest', 'throttle:10,1'])->name('login.device.forget');
+Route::middleware('auth')->group(function () {
+    Route::get('/login/pin-setup', [\App\Http\Controllers\Auth\PinLoginController::class, 'setup'])->name('login.pin-setup');
+    Route::post('/login/pin-setup', [\App\Http\Controllers\Auth\PinLoginController::class, 'storeSetup'])
+        ->middleware('throttle:20,1')->name('login.pin-setup.store');
+    Route::post('/login/pin-setup/skip', [\App\Http\Controllers\Auth\PinLoginController::class, 'skipSetup'])->name('login.pin-setup.skip');
+});
+
+// ── Auto-lock when idle (Settings → General). Only these and logout work while locked. ──
+Route::middleware('auth')->prefix('lock')->name('lock.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Auth\IdleLockController::class, 'show'])->name('show');
+    Route::post('/unlock', [\App\Http\Controllers\Auth\IdleLockController::class, 'unlock'])->middleware('throttle:30,1')->name('unlock');
+    Route::post('/ping', [\App\Http\Controllers\Auth\IdleLockController::class, 'ping'])->middleware('throttle:20,1')->name('ping');
+    Route::post('/engage', [\App\Http\Controllers\Auth\IdleLockController::class, 'engage'])->middleware('throttle:20,1')->name('engage');
+    Route::get('/status', [\App\Http\Controllers\Auth\IdleLockController::class, 'status'])->middleware('throttle:60,1')->name('status');
+});
+
 Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])
     ->middleware('guest')
     ->name('password.request');

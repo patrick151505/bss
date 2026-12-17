@@ -1826,5 +1826,7 @@ const K = (() => {
 })();
 </script>
 @include('partials.zone-field-types')
+{{-- Auto-lock when idle (Settings → General) applies to kiosk accounts too --}}
+@include('layouts.shared/idle-lock')
 </body>
 </html>

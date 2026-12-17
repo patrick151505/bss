@@ -19,6 +19,10 @@ class Kernel extends ConsoleKernel
             ->timezone('Asia/Manila')
             ->withoutOverlapping(120);
 
+        // PIN login: forget trusted devices past their end date (config/security.php → device.days).
+        $schedule->call(fn () => \App\Models\TrustedDevice::where('expires_at', '<=', now())->delete())
+            ->daily()->name('trusted-devices:prune')->withoutOverlapping();
+
         // Proof that the server's cron job is calling the scheduler (shown on Settings → Backups).
         $schedule->call(fn () => @touch(storage_path('framework/scheduler-heartbeat')))->everyFiveMinutes();
     }

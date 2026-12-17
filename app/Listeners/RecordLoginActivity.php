@@ -19,7 +19,13 @@ class RecordLoginActivity
     public function login(Login $event): void
     {
         $user = $event->user instanceof User ? $event->user : null;
-        LoginLog::record('login', $user, null, $event->remember ? 'Remember me' : null);
+        // How they logged in is set by the controller: 'pin' (trusted device) or a note.
+        $via = request()?->attributes->get('login_via');
+        if ($via === 'pin') {
+            LoginLog::record('pin_login', $user, null, 'PIN on a trusted device');
+            return;
+        }
+        LoginLog::record('login', $user, null, $via ?: null);
     }
 
     public function failed(Failed $event): void
@@ -39,7 +45,8 @@ class RecordLoginActivity
     public function logout(Logout|CurrentDeviceLogout $event): void
     {
         $user = $event->user instanceof User ? $event->user : null;
-        if ($user) {
+        // A logout forced by the lock screen is recorded there (lock_logout) instead.
+        if ($user && !request()?->attributes->get('lock_logout')) {
             LoginLog::record('logout', $user);
         }
     }

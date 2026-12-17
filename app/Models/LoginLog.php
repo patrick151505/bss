@@ -25,6 +25,18 @@ class LoginLog extends Model
         'failed'   => ['Failed',          'bg-yellow-100 text-yellow-800', 'bg-yellow-400'],
         'locked'   => ['Locked out',      'bg-red-100 text-red-800',       'bg-red-400'],
         'disabled' => ['Blocked account', 'bg-red-100 text-red-800',       'bg-red-400'],
+        // PIN login on a trusted device
+        'pin_login'        => ['Logged in with PIN',   'bg-green-100 text-green-800',   'bg-green-400'],
+        'pin_set'          => ['PIN set on device',    'bg-primary/25 text-sky-800',    'bg-primary'],
+        'pin_failed'       => ['Wrong PIN',            'bg-yellow-100 text-yellow-800', 'bg-yellow-400'],
+        'device_forgotten' => ['Device forgotten',     'bg-red-100 text-red-800',       'bg-red-400'],
+        'device_removed'   => ['Device removed',       'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200', 'bg-gray-400'],
+        'signout_all'      => ['Signed out everywhere','bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200', 'bg-gray-400'],
+        // Auto-lock when idle
+        'screen_locked'    => ['Screen locked',        'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200', 'bg-gray-400'],
+        'unlocked'         => ['Unlocked',             'bg-green-100 text-green-800',   'bg-green-400'],
+        'unlock_failed'    => ['Wrong unlock',         'bg-yellow-100 text-yellow-800', 'bg-yellow-400'],
+        'lock_logout'      => ['Logged out (lock)',    'bg-red-100 text-red-800',       'bg-red-400'],
     ];
 
     public function user(): BelongsTo

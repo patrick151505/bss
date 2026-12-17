@@ -272,6 +272,28 @@
                 </div>
             </div>
 
+            {{-- Auto-lock when idle --}}
+            @php $lockMin = old('auto_lock_minutes', $setting->auto_lock_minutes ?? config('security.lock.default_minutes', 5)); @endphp
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title"><i class="mgc_lock_line me-2 text-primary"></i>Auto-lock</h5>
+                </div>
+                <div class="p-6 grid md:grid-cols-2 grid-cols-1 gap-4">
+                    <div>
+                        <label class="form-label" for="auto_lock_minutes">Lock the screen after (minutes of no activity)</label>
+                        <input type="number" name="auto_lock_minutes" id="auto_lock_minutes" min="0" max="240" step="1"
+                               value="{{ $lockMin }}" class="form-input @error('auto_lock_minutes') border-danger @enderror">
+                        <p class="text-xs text-gray-400 mt-1">0 turns auto-lock off. Applies to every account, kiosk accounts too.</p>
+                        @error('auto_lock_minutes') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">
+                        <p class="font-medium text-gray-700 dark:text-gray-200 mb-1">How it works</p>
+                        <p>With no mouse, keyboard, scroll or touch for this long, the screen locks in every open tab. The page stays as it was underneath, so unsaved work is kept.</p>
+                        <p class="mt-1">Staff unlock with their PIN (on a device where they chose "Keep me logged in") or their password. After {{ (int) config('security.lock.max_unlock_tries', 5) }} wrong tries they are logged out.</p>
+                    </div>
+                </div>
+            </div>
+
             {{-- Income Classification — optional, off by default --}}
             <div class="card">
                 <div class="card-header">

@@ -1,6 +1,6 @@
 @extends('layouts.vertical', [
     'title'   => 'My Profile',
-    'tagline' => 'Update your name and password.',
+    'tagline' => 'Update your name, password and remembered devices.',
     'mode'    => $mode ?? '',
     'demo'    => $demo ?? '',
 ])
@@ -15,7 +15,8 @@
 @endif
 
 @php
-    $startTab = $errors->has('current_password') || $errors->has('password') ? 'password' : 'info';
+    $startTab = $errors->has('current_password') || $errors->has('password') ? 'password'
+        : ($errors->has('signout_password') || request('tab') === 'devices' ? 'devices' : 'info');
 @endphp
 
 <div class="grid grid-cols-12 gap-6">
@@ -36,6 +37,13 @@
                         class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition text-left">
                         <i class="mgc_lock_line text-lg"></i>
                         Change Password
+                    </button>
+                </li>
+                <li>
+                    <button type="button" onclick="showProfileTab('devices')" id="profile-tab-btn-devices"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition text-left">
+                        <i class="mgc_cellphone_line text-lg"></i>
+                        Devices
                     </button>
                 </li>
             </ul>
@@ -138,6 +146,83 @@
             </form>
         </div>
 
+        {{-- Remembered devices (PIN login) + Sign out everywhere --}}
+        <div id="profile-tab-devices" class="card p-5 hidden">
+            <h6 class="font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-2 mb-1">
+                <i class="mgc_cellphone_line text-primary"></i> Remembered Devices
+            </h6>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                Devices where you ticked "Keep me logged in" and chose a PIN. Each is remembered for
+                {{ (int) config('security.device.days', 30) }} days. Changing your password removes them all.
+            </p>
+
+            <div class="overflow-x-auto">
+                <table class="table min-w-full text-sm">
+                    <thead class="bg-gray-50 dark:bg-gray-700">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Device</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Last used</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Remembered until</th>
+                            <th class="px-6 py-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($devices as $device)
+                        <tr class="border-t dark:border-gray-700">
+                            <td class="px-5 py-3 text-gray-800 dark:text-gray-200">
+                                {{ $device->label ?: 'Unknown device' }}
+                                @if($device->id === $currentDevice)
+                                <span class="ms-1 inline-flex items-center gap-1.5 py-0.5 px-2 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                    <span class="w-1.5 h-1.5 inline-block bg-green-400 rounded-full"></span>This device
+                                </span>
+                                @endif
+                            </td>
+                            <td class="px-5 py-3 text-gray-600 dark:text-gray-300">{{ $device->last_used_at?->format('M d, Y g:i A') ?? '—' }}</td>
+                            <td class="px-5 py-3 text-gray-600 dark:text-gray-300">{{ $device->expires_at->format('M d, Y') }}</td>
+                            <td class="px-5 py-3 text-right">
+                                <form id="device-remove-{{ $device->id }}" action="{{ route('profile.devices.destroy', $device) }}" method="POST">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="button" class="btn btn-sm bg-danger/25 text-danger hover:bg-danger hover:text-white"
+                                            onclick="confirmRemoveDevice({{ $device->id }}, @js($device->label ?: 'this device'))">
+                                        <i class="mgc_delete_line"></i> Remove
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        @empty
+                        <tr><td colspan="4" class="text-center py-12 text-gray-400">
+                            <i class="mgc_cellphone_line text-4xl mb-2 block opacity-30"></i>No remembered devices.
+                            <span class="block text-xs mt-1">Tick "Keep me logged in" when you log in to use a PIN on that device.</span>
+                        </td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-6 pt-5 border-t dark:border-gray-700">
+                <h6 class="font-semibold text-gray-700 dark:text-gray-200 flex items-center gap-2 mb-1">
+                    <i class="mgc_exit_line text-danger"></i> Sign out everywhere
+                </h6>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+                    Logs you out on every other computer and phone, and removes all remembered devices (this one too).
+                    Use it if you lost a phone or logged in on someone else's computer.
+                </p>
+                <form action="{{ route('profile.sign-out-everywhere') }}" method="POST" class="flex flex-col sm:flex-row gap-3 sm:items-start max-w-xl">
+                    @csrf
+                    <div class="flex-1">
+                        <label for="signout_password" class="sr-only">Your password</label>
+                        <input type="password" name="signout_password" id="signout_password" placeholder="Your password"
+                               class="form-input @error('signout_password') border-danger @enderror" required autocomplete="current-password">
+                        @error('signout_password') <p class="text-danger text-xs mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <button type="submit" class="btn bg-danger/25 text-danger hover:bg-danger hover:text-white">
+                        <i class="mgc_exit_line"></i> Sign out everywhere
+                    </button>
+                </form>
+            </div>
+        </div>
+
     </div>
 
 </div>
@@ -162,7 +247,7 @@ function previewProfilePhoto(input) {
 }
 
 function showProfileTab(tab) {
-    ['info', 'password'].forEach(t => {
+    ['info', 'password', 'devices'].forEach(t => {
         document.getElementById('profile-tab-' + t).classList.toggle('hidden', t !== tab);
         document.getElementById('profile-tab-btn-' + t).classList.toggle('bg-primary/10', t === tab);
         document.getElementById('profile-tab-btn-' + t).classList.toggle('text-primary', t === tab);
@@ -171,6 +256,21 @@ function showProfileTab(tab) {
         document.getElementById('profile-tab-btn-' + t).classList.toggle('hover:bg-gray-50', t !== tab);
         document.getElementById('profile-tab-btn-' + t).classList.toggle('dark:hover:bg-gray-800', t !== tab);
     });
+}
+
+function confirmRemoveDevice(id, label) {
+    Swal.fire({
+        titleText: 'Remove ' + label + '?',
+        text: 'Its PIN stops working. Next time on that device, log in with your password.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, remove',
+        reverseButtons: true,
+        didOpen: () => {
+            document.querySelector('.swal2-confirm').style.setProperty('background-color', '#fa5c7c', 'important');
+            document.querySelector('.swal2-cancel')?.style.setProperty('background-color', '#6c757d', 'important');
+        },
+    }).then(r => { if (r.isConfirmed) document.getElementById('device-remove-' + id).submit(); });
 }
 
 showProfileTab('{{ $startTab }}');

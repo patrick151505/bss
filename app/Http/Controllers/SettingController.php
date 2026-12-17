@@ -156,6 +156,8 @@ class SettingController extends Controller
             // Optional income classification
             'income_enabled'      => 'nullable|boolean',
             'poverty_threshold'   => 'nullable|numeric|min:1|max:1000000',
+            // Auto-lock when idle: minutes, 0 = off
+            'auto_lock_minutes'   => 'nullable|integer|min:0|max:240',
         ]);
 
         $setting = Setting::instance();
@@ -167,6 +169,9 @@ class SettingController extends Controller
         ]);
         $data['income_enabled']    = $request->boolean('income_enabled');
         $data['poverty_threshold'] = $request->filled('poverty_threshold') ? $request->input('poverty_threshold') : null;
+        if ($request->has('auto_lock_minutes')) {
+            $data['auto_lock_minutes'] = (int) $request->input('auto_lock_minutes', 0);
+        }
 
         if ($request->hasFile('logo')) {
             $file = $request->file('logo');

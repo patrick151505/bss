@@ -2003,5 +2003,7 @@ async function markNotPresent() {
 
 
 </script>
+{{-- Auto-lock when idle: this screen has no overlay, so it opens the lock page and comes back after unlocking --}}
+@include('layouts.shared/idle-lock', ['lockOverlay' => false])
 </body>
 </html>

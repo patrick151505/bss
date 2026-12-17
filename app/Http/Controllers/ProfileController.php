@@ -13,7 +13,13 @@ class ProfileController extends Controller
 
     public function edit()
     {
-        return view('profile.edit', ['user' => auth()->user()]);
+        $current = \App\Support\TrustedDevices::current(request());
+
+        return view('profile.edit', [
+            'user'          => auth()->user(),
+            'devices'       => auth()->user()->trustedDevices()->valid()->orderByDesc('last_used_at')->get(),
+            'currentDevice' => $current?->user_id === auth()->id() ? $current->id : null,
+        ]);
     }
 
     public function updateInfo(Request $request)
@@ -51,6 +57,43 @@ class ProfileController extends Controller
 
         auth()->user()->forceFill(['password' => Hash::make($request->password)])->save();
 
-        return back()->with('success', 'Password changed successfully.');
+        // Saving a new password also forgets every PIN device (User model).
+        return back()->with('success', 'Password changed successfully. PINs on your remembered devices were removed.');
+    }
+
+    /** Remove one remembered (PIN) device. */
+    public function destroyDevice(Request $request, \App\Models\TrustedDevice $device)
+    {
+        abort_unless($device->user_id === auth()->id(), 404);
+
+        $isThis = \App\Support\TrustedDevices::current($request)?->id === $device->id;
+        \App\Models\LoginLog::record('device_removed', auth()->user(), null, 'Removed on My Profile: ' . $device->label);
+        $device->delete();
+        if ($isThis) {
+            \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(\App\Support\TrustedDevices::cookieName()));
+        }
+
+        return redirect()->route('profile.edit', ['tab' => 'devices'])->with('success', 'Device removed. Its PIN no longer works.');
+    }
+
+    /**
+     * Sign out everywhere: ends every other session of this account and forgets all its
+     * PIN devices. Asks for the password (a PIN is never enough for this).
+     */
+    public function signOutEverywhere(Request $request)
+    {
+        $request->validate(['signout_password' => ['required', 'string', 'current_password:web']], [
+            'signout_password.current_password' => 'The password is incorrect.',
+        ]);
+
+        // Re-saves the password hash: other sessions end (AuthenticateSession) and the
+        // User model forgets every PIN device.
+        \Illuminate\Support\Facades\Auth::logoutOtherDevices($request->input('signout_password'));
+        auth()->user()->trustedDevices()->delete();
+        \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(\App\Support\TrustedDevices::cookieName()));
+        \App\Models\LoginLog::record('signout_all', auth()->user());
+
+        return redirect()->route('profile.edit', ['tab' => 'devices'])
+            ->with('success', 'Signed out everywhere else. All remembered devices were removed.');
     }
 }

@@ -5,45 +5,62 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Providers\RouteServiceProvider;
+use App\Support\IdleLock;
+use App\Support\TrustedDevices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 
 class AuthenticatedSessionController extends Controller
 {
-    /** Cookie holding the email of the last "Remember me" login on this device. */
+    /** Cookie holding the email of the last "Keep me logged in" login on this device. */
     public const EMAIL_COOKIE = 'remembered_email';
 
     /**
-     * Display the login view.
-     *
-     * @return \Illuminate\View\View
+     * The login page. On a trusted device it asks only for the PIN
+     * (unless "Use password instead" was chosen: ?with=password).
      */
-    public function create()
+    public function create(Request $request)
     {
-        return view('auth.login');
+        $device = TrustedDevices::current($request);
+
+        return view('auth.login', [
+            'pinDevice' => $request->query('with') === 'password' ? null : $device,
+            'hasDevice' => $device !== null,
+        ]);
     }
 
     /**
-     * Handle an incoming authentication request.
-     *
-     * @param  \App\Http\Requests\Auth\LoginRequest  $request
-     * @return \Illuminate\Http\RedirectResponse
+     * Log in with email and password.
      */
     public function store(LoginRequest $request)
     {
-        
+        // On the app's request (the form request is a copy), where the login listener reads it.
+        request()->attributes->set('login_via', $request->filled('remember') ? 'Keep me logged in' : null);
+
         $request->authenticate();
 
         $request->session()->regenerate();
+        IdleLock::reset($request);
 
-        // "Remember me" also keeps the email filled in (and the box ticked) on
-        // this device's login page after logging out; unticking forgets it.
+        // "Keep me logged in": keep the email filled in, then offer a PIN for this device.
+        // Unticked: forget the email and any PIN this browser had.
         if ($request->filled('remember')) {
-            \Illuminate\Support\Facades\Cookie::queue(self::EMAIL_COOKIE, $request->input('email'), 60 * 24 * 365);
-        } else {
-            \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(self::EMAIL_COOKIE));
+            Cookie::queue(self::EMAIL_COOKIE, $request->input('email'), 60 * 24 * 365);
+            $request->session()->put('pin_setup.until', now()->addMinutes((int) config('security.device.setup_minutes', 10))->timestamp);
+
+            return redirect()->route('login.pin-setup');
         }
 
+        Cookie::queue(Cookie::forget(self::EMAIL_COOKIE));
+        TrustedDevices::forget($request);
+
+        return $this->home($request);
+    }
+
+    /** Where to go after logging in: the user's landing page, else where they were going. */
+    public static function home(Request $request)
+    {
         // A configured landing page is an explicit preference — honor it directly
         // rather than via intended(), which would otherwise prioritise whatever URL
         // the user was bounced to login from and ignore their setting.
@@ -56,14 +73,11 @@ class AuthenticatedSessionController extends Controller
 
     /**
      * Destroy an authenticated session.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\RedirectResponse
      */
     public function destroy(Request $request)
     {
-        // Log out THIS device only. logout() would reset the account's remember
-        // token and sign out every other device that ticked "Remember me".
+        // Log out THIS device only. The PIN for this device is kept, so next time
+        // the login page asks only for the PIN.
         Auth::guard('web')->logoutCurrentDevice();
 
         $request->session()->invalidate();

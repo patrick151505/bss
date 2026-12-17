@@ -35,9 +35,13 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\EncryptCookies::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
+            // Ends this session when the account's password changes elsewhere ("Sign out everywhere").
+            \Illuminate\Session\Middleware\AuthenticateSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            // Auto-lock when idle (Settings → General). Before the kiosk rule so a locked kiosk shows the lock.
+            \App\Http\Middleware\EnforceIdleLock::class,
             \App\Http\Middleware\KioskAccountOnly::class,
         ],
 

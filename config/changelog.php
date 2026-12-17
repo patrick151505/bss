@@ -21,9 +21,15 @@ return [
     [
         'version' => '3.17',
         'date'    => '2026-12-17',
-        'title'   => 'Control number on edited documents',
-        'summary' => 'The {{ doc_number }} control number now prints on documents whose text was edited before issuing.',
+        'title'   => 'PIN login and auto-lock',
+        'summary' => 'Log in with a 6-digit PIN on your own device, and the screen locks itself after a few idle minutes. Also: the control number prints on edited documents.',
         'changes' => [
+            ['type' => 'new', 'module' => 'Login', 'text' => '"Keep me logged in" now lets you choose a 6-digit PIN for that device (or skip). Next time on that device, the login page asks only for your PIN, with "Use password instead" and "Forget this device". A device is remembered for 30 days; 5 wrong PINs forget it. Easy PINs like 111111 or 123456 are not accepted.'],
+            ['type' => 'improved', 'module' => 'Login', 'text' => 'The old "Remember me", which kept you signed in for years without a password, is replaced by the PIN. Changing your password or deactivating an account removes its PIN devices.'],
+            ['type' => 'new', 'module' => 'Login', 'text' => 'Auto-lock: after a few minutes with no mouse, keyboard or touch, the screen locks in every open tab. The page stays underneath, so unsaved work is kept. Unlock with your PIN or password; 5 wrong tries log you out. The server blocks everything while locked, so the lock cannot be bypassed. Full-screen pages like the raffle open the lock page instead and come back to where they were after unlocking.'],
+            ['type' => 'new', 'module' => 'Settings', 'text' => 'Settings → General → Auto-lock: choose after how many idle minutes the screen locks (default 5, 0 turns it off).'],
+            ['type' => 'new', 'module' => 'Settings', 'text' => 'My Profile → Devices lists your remembered devices with Remove, and "Sign out everywhere" (asks your password) logs you out on every other computer and phone.'],
+            ['type' => 'improved', 'module' => 'Settings', 'text' => 'Login History also shows PIN logins, wrong PINs, devices removed, screen locked / unlocked and sign-outs everywhere. The PIN itself is never recorded.'],
             ['type' => 'fixed', 'module' => 'Documents', 'text' => 'The control number ({{ doc_number }}) came out blank on documents whose text was edited on New Request before saving. The preview now shows the number it will most likely get, and the saved document always prints its real control number (and the OR number once released). Documents already saved this way keep the blank; issue them again if they need the number.'],
         ],
     ],

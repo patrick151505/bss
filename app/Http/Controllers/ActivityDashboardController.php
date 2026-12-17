@@ -77,6 +77,16 @@ class ActivityDashboardController extends Controller
                 'failed'   => 'failed to log in',
                 'locked'   => 'was locked out after too many tries',
                 'disabled' => 'tried to log in to a blocked account',
+                'pin_login'        => 'logged in with a PIN',
+                'pin_set'          => 'set a PIN on a device',
+                'pin_failed'       => 'entered a wrong PIN',
+                'device_forgotten' => 'had a device forgotten',
+                'device_removed'   => 'removed a remembered device',
+                'signout_all'      => 'signed out everywhere',
+                'screen_locked'    => 'was locked after being idle',
+                'unlocked'         => 'unlocked the screen',
+                'unlock_failed'    => 'failed to unlock the screen',
+                'lock_logout'      => 'was logged out after too many unlock tries',
             ];
             $logins = \App\Models\LoginLog::with('user:id,name')->orderByDesc('id')->limit(30)->get()
                 ->map(fn ($l) => [

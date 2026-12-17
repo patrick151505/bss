@@ -38,6 +38,7 @@ class Setting extends Model
         'kiosk_register',
         'kiosk_welcome',
         'kiosk_color',
+        'auto_lock_minutes',
     ];
 
     protected $casts = [
