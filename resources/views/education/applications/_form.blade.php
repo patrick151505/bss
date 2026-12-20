@@ -159,6 +159,11 @@
                 <div id="req-box" class="space-y-1"></div>
                 <p id="req-none" class="text-sm text-gray-400">Choose a program to see its checklist.</p>
                 <p id="req-missing" class="hidden text-xs text-warning mt-3"></p>
+                @if($A->exists)
+                <p class="text-xs text-gray-400 mt-3"><i class="mgc_save_line"></i> Each tick is saved right away and recorded in the Activity Logs.</p>
+                @else
+                <p class="text-xs text-gray-400 mt-3">Ticked items are saved with the student when you press Save.</p>
+                @endif
             </div>
             <div class="p-5 border-t border-gray-100 dark:border-gray-700 space-y-2">
                 <button type="submit" name="after" value="show" class="btn bg-primary text-white w-full"><i class="mgc_check_line me-1"></i>Save</button>
@@ -224,6 +229,33 @@ function updateProgress() {
 }
 document.getElementById('program_id')?.addEventListener('change', renderProgram);
 document.getElementById('req-box').addEventListener('change', updateProgress);
+
+// Editing a student: each tick saves at once (and is logged), like on the beneficiary page.
+const CHECK_URL = @json($A->exists ? route('education.applications.checklist', $A) : null);
+if (CHECK_URL) document.getElementById('req-box').addEventListener('change', async e => {
+    const cb = e.target.closest('.req-check');
+    if (!cb) return;
+    const name = cb.closest('label')?.querySelector('span')?.childNodes[0]?.textContent?.trim() || 'Requirement';
+    cb.disabled = true;
+    try {
+        const res = await fetch(CHECK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
+            body: JSON.stringify({ requirement_id: Number(cb.value), submitted: cb.checked }),
+        });
+        if (!res.ok) throw new Error();
+        window.Toast?.success(`${name}: ${cb.checked ? 'submitted' : 'removed'}`, { title: 'Saved', duration: 2500 });
+    } catch (err) {
+        cb.checked = !cb.checked;
+        updateProgress();
+        Swal.fire({
+            title: 'Not saved', text: 'Check the connection and try again.', icon: 'error',
+            didOpen: () => document.querySelector('.swal2-confirm')?.style.setProperty('background-color', '#727cf5', 'important'),
+        });
+    } finally {
+        cb.disabled = false;
+    }
+});
 
 // ── School: picking a known school fills its address and location ─────
 document.getElementById('school_name').addEventListener('change', e => {

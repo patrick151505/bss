@@ -36,6 +36,7 @@ class Setting extends Model
         'citizen_field_rules',
         'purpose_sort',
         'kiosk_register',
+        'kiosk_attendance',
         'kiosk_welcome',
         'kiosk_color',
         'auto_lock_minutes',
@@ -44,6 +45,7 @@ class Setting extends Model
     protected $casts = [
         'citizen_field_rules' => 'array',
         'kiosk_register'      => 'boolean',
+        'kiosk_attendance'    => 'boolean',
     ];
 
     /** Per-request memoized single settings row (avoids repeat queries). */

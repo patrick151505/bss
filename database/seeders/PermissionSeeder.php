@@ -42,6 +42,9 @@ class PermissionSeeder extends Seeder
             // BDRRM (disasters). checkin = check evacuees in and out at a center;
             // manage = incidents, evacuation centers, close an incident.
             'bdrrm'         => ['view', 'checkin', 'manage'],
+            // Attendance (Time In / Time Out at the kiosk). edit = fix or void a time
+            // log with a reason; manage = create attendances (who, until when); reports = print and CSV.
+            'attendance'    => ['view', 'edit', 'manage', 'reports'],
             // void = cancel a released document while keeping it on record.
             'documents'     => ['view', 'create', 'edit', 'delete', 'void', 'fees'],
             // Inventory is split per area. stock = stock-in and adjustments;
@@ -98,7 +101,7 @@ class PermissionSeeder extends Seeder
         // read access elsewhere. No user, role, settings or budget writes.
         Role::firstOrCreate(['name' => 'Staff', 'guard_name' => 'web'])
             ->syncPermissions(array_merge($viewAll, [
-                'dashboard.activity', 'blotter.reports', 'health.reports',
+                'dashboard.activity', 'blotter.reports', 'health.reports', 'attendance.reports',
                 'citizens.create', 'citizens.edit', 'citizens.export',
                 'households.create', 'households.edit',
                 'documents.create', 'documents.edit', 'documents.fees',

@@ -86,6 +86,7 @@ Route::prefix('kiosk')->name('kiosk.')->middleware(['auth', 'can:kiosk.use', 'th
     Route::post('update',       [\App\Http\Controllers\KioskController::class, 'updateDetails'])->name('update');
     Route::post('join',         [\App\Http\Controllers\KioskController::class, 'join'])->name('join');
     Route::get('events',        [\App\Http\Controllers\KioskController::class, 'events'])->name('events');
+    Route::post('attendance',   [\App\Http\Controllers\KioskController::class, 'attendance'])->name('attendance');
     // A fresh CSRF token for the Log out button: the kiosk page stays open longer than its token lasts.
     Route::get('token',         fn () => response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store'))->name('token');
 });
@@ -352,6 +353,33 @@ Route::middleware('auth')->group(function () {
         Route::get('health/{checkup}/prescription', [\App\Http\Controllers\HealthCheckupController::class, 'prescription'])->name('health.prescription');
         Route::resource('health', \App\Http\Controllers\HealthCheckupController::class)->parameters(['health' => 'checkup'])->only(['edit', 'update'])->middleware('can:health.edit');
         Route::resource('health', \App\Http\Controllers\HealthCheckupController::class)->parameters(['health' => 'checkup'])->only(['destroy'])->middleware('can:health.delete');
+    });
+
+    // Attendance: each attendance (e.g. Employee Attendance) sets who can Time In / Time Out
+    // at the kiosk and until when; its page has the time logs, summary, print and CSV.
+    Route::prefix('attendance')->name('attendance.')->group(function () {
+        $att = \App\Http\Controllers\AttendanceController::class;
+        $log = \App\Http\Controllers\AttendanceLogController::class;
+        Route::middleware('can:attendance.manage')->group(function () use ($att) {
+            Route::get('create', [$att, 'create'])->name('create');
+            Route::post('/', [$att, 'store'])->name('store');
+            Route::post('count', [$att, 'count'])->name('count');
+            Route::get('{attendance}/edit', [$att, 'edit'])->name('edit');
+            Route::put('{attendance}', [$att, 'update'])->name('update');
+            Route::delete('{attendance}', [$att, 'destroy'])->name('destroy');
+        });
+        Route::middleware('can:attendance.edit')->group(function () use ($log) {
+            Route::patch('logs/{log}', [$log, 'update'])->name('logs.update');
+            Route::post('logs/{log}/void', [$log, 'void'])->name('logs.void');
+        });
+        Route::middleware('can:attendance.reports')->group(function () use ($att) {
+            Route::get('{attendance}/print', [$att, 'print'])->name('print');
+            Route::get('{attendance}/csv', [$att, 'csv'])->name('csv');
+        });
+        Route::middleware('can:attendance.view')->group(function () use ($att) {
+            Route::get('/', [$att, 'index'])->name('index');
+            Route::get('{attendance}', [$att, 'show'])->whereNumber('attendance')->name('show');
+        });
     });
 
     // Education Assistance (scholarships / educational assistance for students)

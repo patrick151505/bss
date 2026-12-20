@@ -70,14 +70,15 @@ class EduApplicationController extends Controller
         $data = $this->validated($request);
         $program = EduProgram::findOrFail($data['program_id']);
 
-        $application = DB::transaction(function () use ($data, $request, $program) {
+        [$application, $changes] = DB::transaction(function () use ($data, $request, $program) {
             $a = EduApplication::create($data + ['status' => 'pending', 'created_by' => auth()->id(), 'updated_by' => auth()->id()]);
-            $this->syncChecklist($a, $program, (array) $request->input('submitted', []));
-            return $a;
+            return [$a, $this->syncChecklist($a, $program, (array) $request->input('submitted', []))];
         });
 
+        $reqs = $changes['checked'];
         ActivityLog::record('created', 'edu_application', $application->id,
-            "Added {$application->studentName()} to Education Assistance \"{$program->name}\"");
+            "Added {$application->studentName()} to Education Assistance \"{$program->name}\""
+            . ($reqs ? '. Requirements submitted: ' . implode(', ', $reqs) : '. No requirements submitted yet'));
 
         if ($request->input('after') === 'another') {
             return redirect()->route('education.applications.create', ['program' => $program->id])
@@ -106,12 +107,13 @@ class EduApplicationController extends Controller
     public function update(Request $request, EduApplication $application)
     {
         $data = $this->validated($request, $application);
-        DB::transaction(function () use ($application, $data, $request) {
+        $changes = DB::transaction(function () use ($application, $data, $request) {
             $application->update($data + ['updated_by' => auth()->id()]);
-            $this->syncChecklist($application, $application->program, (array) $request->input('submitted', []));
+            return $this->syncChecklist($application, $application->program, (array) $request->input('submitted', []));
         });
 
-        ActivityLog::record('updated', 'edu_application', $application->id, "Updated Education Assistance record of {$application->studentName()}");
+        ActivityLog::record('updated', 'edu_application', $application->id,
+            "Updated Education Assistance record of {$application->studentName()}" . $this->describeChanges($changes));
 
         return redirect()->route('education.applications.show', $application)->with('success', 'Changes saved.');
     }
@@ -135,13 +137,20 @@ class EduApplicationController extends Controller
         $request->validate(['requirement_id' => ['required', 'integer'], 'submitted' => ['required', 'boolean']]);
         $req = $application->program->requirements()->whereKey($request->requirement_id)->firstOrFail();
 
-        if ($request->boolean('submitted')) {
-            $application->submitted()->syncWithoutDetaching([$req->id => ['checked_by' => auth()->id()]]);
-        } else {
+        $on  = $request->boolean('submitted');
+        $had = $application->submitted()->whereKey($req->id)->exists();
+
+        if ($on && !$had) {
+            $application->submitted()->attach($req->id, ['checked_by' => auth()->id()]);
+        } elseif (!$on && $had) {
             $application->submitted()->detach($req->id);
         }
-        ActivityLog::record('updated', 'edu_application', $application->id,
-            ($request->boolean('submitted') ? 'Checked' : 'Unchecked') . " \"{$req->name}\" for {$application->studentName()}");
+        // Saved at once; logged only when it really changed (a double click doesn't log twice).
+        if ($on !== $had) {
+            ActivityLog::record('updated', 'edu_application', $application->id,
+                ($on ? 'Requirement submitted' : 'Requirement removed') . ": \"{$req->name}\" for {$application->studentName()}"
+                . " ({$application->program->name})");
+        }
 
         $application->load(['program.requirements', 'submitted']);
         return response()->json($application->checklist());
@@ -333,10 +342,37 @@ class EduApplicationController extends Controller
         ];
     }
 
-    /** Make the ticked checklist items match the given requirement ids (only the program's own). */
-    private function syncChecklist(EduApplication $application, EduProgram $program, array $ids): void
+    /**
+     * Make the ticked checklist items match the given requirement ids (only the program's own).
+     * Items already ticked keep who ticked them and when. Returns the names checked / unchecked.
+     */
+    private function syncChecklist(EduApplication $application, EduProgram $program, array $ids): array
     {
-        $valid = $program->requirements()->whereIn('id', array_map('intval', $ids))->pluck('id');
-        $application->submitted()->sync($valid->mapWithKeys(fn ($id) => [$id => ['checked_by' => auth()->id()]])->all());
+        $names  = $program->requirements()->pluck('name', 'id');
+        $want   = collect(array_map('intval', $ids))->filter(fn ($id) => $names->has($id))->unique();
+        $have   = $application->submitted()->pluck('eb_edu_requirements.id');
+        $add    = $want->diff($have)->values();
+        $remove = $have->diff($want)->values();
+
+        if ($add->isNotEmpty()) {
+            $application->submitted()->attach($add->mapWithKeys(fn ($id) => [$id => ['checked_by' => auth()->id()]])->all());
+        }
+        if ($remove->isNotEmpty()) {
+            $application->submitted()->detach($remove->all());
+        }
+
+        return [
+            'checked'   => $add->map(fn ($id) => $names[$id])->all(),
+            'unchecked' => $remove->map(fn ($id) => $names[$id] ?? "#{$id}")->all(),
+        ];
+    }
+
+    /** ". Requirements submitted: A, B. Requirements removed: C" for the activity log. */
+    private function describeChanges(array $changes): string
+    {
+        $out = '';
+        if (!empty($changes['checked']))   $out .= '. Requirements submitted: ' . implode(', ', $changes['checked']);
+        if (!empty($changes['unchecked'])) $out .= '. Requirements removed: ' . implode(', ', $changes['unchecked']);
+        return $out;
     }
 }

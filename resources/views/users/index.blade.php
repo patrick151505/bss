@@ -91,7 +91,7 @@
                     <span class="text-xs text-gray-400">{{ $users->count() }} users</span>
                     @can('login_logs.view')
                     <a href="{{ route('settings.login-history') }}" class="btn btn-sm bg-primary/10 text-primary hover:bg-primary hover:text-white">
-                        <i class="mgc_login_line"></i> Login History
+                        <i class="mgc_enter_door_line"></i> Login History
                     </a>
                     @endcan
                 </div>
@@ -113,7 +113,7 @@
                                 <p class="font-medium text-gray-800 dark:text-gray-100">{{ $user->name }}</p>
                                 <p class="text-xs text-gray-400">{{ $user->email }}</p>
                                 <p class="text-[11px] text-gray-400 mt-0.5">
-                                    <i class="mgc_login_line"></i>
+                                    <i class="mgc_enter_door_line"></i>
                                     @if($user->last_login_at)
                                         @can('login_logs.view')
                                         <a href="{{ route('settings.login-history', ['user_id' => $user->id]) }}" class="hover:text-primary" title="{{ $user->last_login_at->format('M d, Y g:i A') }}">Last login {{ $user->last_login_at->diffForHumans() }}</a>

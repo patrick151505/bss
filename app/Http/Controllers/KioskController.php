@@ -51,6 +51,12 @@ class KioskController extends Controller
             // Register turned off in Settings → Kiosks; events are checked live on the screen).
             'offerDocs'     => DocumentType::active()->where('allow_kiosk', true)->exists(),
             'offerRegister' => (bool) $brgy->kiosk_register,
+            // Attendances open today: their names show on the menu card and the scan screen.
+            // Only when switched on in Settings → Kiosks (off by default).
+            'attendances' => $attendances = $brgy->kiosk_attendance
+                ? \App\Models\Attendance::openToday()->orderBy('name')->get(['id', 'name', 'description'])
+                : collect(),
+            'offerAttendance' => $attendances->isNotEmpty(),
             // For the "Update my details" form.
             'zones'  => \App\Models\Address::where('is_active', 1)->ordered()->get(['id', 'description', 'is_subd', 'rules_required', 'field_types']),
             'civils' => \App\Models\CivilStatus::orderBy('id')->get(['id', 'description']),
@@ -305,6 +311,44 @@ class KioskController extends Controller
             'venue'  => $event->venue,
             'raffle' => (bool) $event->raffle_enabled,
             'events' => $this->eventsFor($citizen),
+        ]);
+    }
+
+    /**
+     * Attendance: Time In / Time Out with the Barangay ID. Who may scan is set on
+     * each attendance (Services → Attendance); times are the server's.
+     */
+    public function attendance(Request $request)
+    {
+        if ($request->filled('test_id') && config('app.debug')) {
+            $code = Citizen::whereKey((int) $request->input('test_id'))->value('qrcode');
+            if (!$code) {
+                return response()->json(['message' => "Test scan: no active citizen #{$request->input('test_id')} with a QR code."], 404);
+            }
+            $request->merge(['code' => $code]);
+        }
+        $request->validate(['code' => 'required|string|max:100', 'attendance_id' => 'nullable|integer']);
+        if (! \App\Models\Setting::instance()->kiosk_attendance) {
+            return response()->json(['message' => 'Time In / Time Out is not available at this kiosk. Please ask the staff.'], 403);
+        }
+
+        $citizen = Citizen::where('qrcode', trim($request->input('code')))->first();
+        if (!$citizen) {
+            return response()->json(['message' => "We couldn't find this ID. Please go to the counter."], 404);
+        }
+
+        $result = \App\Support\AttendanceScanner::scan($citizen, $request->integer('attendance_id') ?: null, $request->user());
+        if (!$result['ok']) {
+            return response()->json(['message' => $result['message']], 422);
+        }
+
+        return response()->json($result + [
+            'code'    => $request->input('code'),
+            'citizen' => [
+                'first' => $citizen->fname,
+                'name'  => trim($citizen->fname . ' ' . $citizen->lname),
+                'photo' => $citizen->profile ? $citizen->profile_url : null,
+            ],
         ]);
     }
 

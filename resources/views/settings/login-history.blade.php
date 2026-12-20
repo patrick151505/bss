@@ -22,7 +22,7 @@
         {{-- ── Today ── --}}
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
             @foreach([
-                ['Logins today',        $stats['login'],   'mgc_login_line',       'bg-success/10', 'text-success', 'login'],
+                ['Logins today',        $stats['login'],   'mgc_enter_door_line',       'bg-success/10', 'text-success', 'login'],
                 ['People signed in',    $stats['users'],   'mgc_user_3_line',      'bg-primary/10', 'text-primary', 'login'],
                 ['Failed today',        $stats['failed'],  'mgc_alert_line',       'bg-warning/10', 'text-warning', 'failed'],
                 ['Locked / blocked',    $stats['blocked'], 'mgc_lock_line',        'bg-danger/10',  'text-danger',  'locked'],

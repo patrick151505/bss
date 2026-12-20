@@ -28,6 +28,7 @@ class RoleController extends Controller
             'education'     => 'Education Assistance',
             'ayuda'         => 'Ayuda',
             'bdrrm'         => 'BDRRM (Disasters)',
+            'attendance'    => 'Attendance',
             'documents'     => 'Documents',
             // The inventory areas share one "Inventory" box; each area is a labeled
             // row inside it (see SUBGROUPS). Order here = order of the rows.
@@ -132,6 +133,10 @@ class RoleController extends Controller
             'ayuda.release'              => 'scan IDs and mark claimed on distribution day',
             'bdrrm.checkin'              => 'check evacuees in and out at an evacuation center',
             'bdrrm.manage'               => 'incidents, evacuation centers, close an incident',
+            'attendance.view'            => 'attendance list and each attendance\'s time logs',
+            'attendance.edit'            => 'fix or void time logs (with a reason)',
+            'attendance.manage'          => 'create and edit attendances: who can time in and until when',
+            'attendance.reports'         => 'print and CSV export of an attendance',
             'users.reset'                => 'email a user a link to set a new password',
             'kiosk.use'                  => 'open the self-service kiosk screen on any device',
             'legislation.approve'        => 'advance status: readings, approval, effectivity, veto; timeline notes',

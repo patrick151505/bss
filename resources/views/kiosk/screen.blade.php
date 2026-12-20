@@ -37,6 +37,48 @@
         .k-hide { display: none !important; }
         /* Events: just Scan ID → Event (no details check). */
         body.mode-events .k-stepnav li:nth-child(2), body.mode-events .k-stepnav li:nth-child(n+4) { display: none; }
+        /* Attendance: one scan does it, no steps to show. */
+        body.mode-attendance .k-stepnav, body.mode-attendance #scan-step-wrap { display: none; }
+        .k-attclock { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border-radius: 1.5rem; margin-bottom: 1.25rem;
+                      background: linear-gradient(140deg, #8b5cf6, #be185d); color: #fff; box-shadow: 0 18px 36px -18px rgba(190,24,93,.7); }
+        .k-attclock > i { font-size: 2.4rem; flex-shrink: 0; }
+        .k-attclock small { display: block; font-size: 1rem; font-weight: 700; opacity: .85; text-transform: uppercase; letter-spacing: .04em; }
+        .k-attclock b { display: block; font-size: 1.7rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+        .k-attclock ul { margin: .2rem 0 0; padding-left: 1.2rem; font-size: 1.3rem; font-weight: 800; line-height: 1.3; }
+        .k-attclock .meta { display: block; font-size: .95rem; font-weight: 600; opacity: .85; margin-top: .2rem; }
+        .k-attclock .k-attnow { margin-left: auto; text-align: right; flex-shrink: 0; padding-left: 1rem; }
+        .k-attclock .k-attnow b { font-size: 2rem; }
+        .k-attwho { font-size: 1.35rem; font-weight: 800; margin-bottom: .25rem; text-align: center; }
+        .k-success.att-out { background: linear-gradient(135deg, #8b5cf6, #be185d); box-shadow: 0 18px 36px -12px rgba(190,24,93,.6); }
+        .k-success.att-out::after { border-color: rgba(190,24,93,.3); }
+        .k-success.att-repeat { background: linear-gradient(135deg, #3b82f6, #4f46e5); box-shadow: 0 18px 36px -12px rgba(79,70,229,.6); }
+        .k-success.att-repeat::after { border-color: rgba(79,70,229,.3); }
+        /* Attendance result: the person's photo with a status badge (green in, purple out, blue already) */
+        .k-attphoto { --att: #10b981; --att2: var(--teal); position: relative; width: 8.5rem; height: 8.5rem; margin: 0 auto 1rem; animation: k-pop .6s var(--ease) both; }
+        .k-attphoto.att-out { --att: #8b5cf6; --att2: #be185d; }
+        .k-attphoto.att-repeat { --att: #3b82f6; --att2: #4f46e5; }
+        .k-attphoto::after { content: ''; position: absolute; inset: -10px; border-radius: 99px; border: 3px solid var(--att); opacity: .35; animation: k-halo 2s ease-out infinite; }
+        .k-attphoto .k-avatar { width: 100%; height: 100%; border-radius: 99px; font-size: 3.4rem; border-width: 5px;
+                                box-shadow: 0 0 0 4px var(--att), 0 18px 36px -12px rgba(15,23,42,.45); }
+        .k-attphoto .k-attbadge { position: absolute; right: -.15rem; bottom: -.15rem; width: 2.75rem; height: 2.75rem; border-radius: 99px; border: 3px solid #fff;
+                                  display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.45rem;
+                                  background: linear-gradient(135deg, var(--att), var(--att2)); box-shadow: 0 6px 14px -4px rgba(15,23,42,.4); }
+        .k-attnote { margin-top: .9rem; padding: .7rem 1rem; border-radius: 1rem; display: flex; align-items: center; justify-content: center; gap: .6rem;
+                     background: #fef3c7; color: #92400e; font-weight: 700; font-size: 1.05rem; text-align: left; line-height: 1.25; }
+        .k-attnote i { font-size: 1.5rem; flex-shrink: 0; }
+        .k-attnote small { display: block; font-weight: 500; font-size: .85rem; opacity: .85; }
+        .k-attnote.under { background: #e0f2fe; color: #075985; }
+        .k-atttimes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; margin-top: 1rem; }
+        .k-atttimes div { padding: 1rem 1.2rem; border-radius: 1.25rem; background: rgba(255,255,255,.9); border: 1px solid var(--line); }
+        .k-atttimes small { display: block; font-size: .95rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+        .k-atttimes b { font-size: 1.6rem; font-weight: 800; }
+        .k-rulelist { display: grid; gap: 1rem; margin-top: 1.5rem; max-width: 760px; }
+        .k-rulebtn { display: flex; align-items: center; gap: 1.1rem; width: 100%; padding: 1.35rem 1.5rem; border-radius: 1.5rem; border: 2px solid var(--line);
+                     background: #fff; text-align: left; cursor: pointer; box-shadow: var(--shadow); }
+        .k-rulebtn:active { transform: scale(.99); }
+        .k-rulebtn > i { width: 3.4rem; height: 3.4rem; border-radius: 1rem; background: #fce7f3; color: #be185d; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; flex-shrink: 0; }
+        .k-rulebtn b { display: block; font-size: 1.4rem; font-weight: 800; }
+        .k-rulebtn span { display: block; font-size: 1.05rem; color: var(--muted); margin-top: .15rem; }
         .k-fil { display: block; font-size: .8em; font-weight: 500; opacity: .72; margin-top: .2em; letter-spacing: 0; }
 
         /* Soft colour glows behind every screen */
@@ -171,7 +213,9 @@
 
         /* ── 2. Menu ── */
         .k-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-top: 2rem; }
-        .k-choices[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .k-choices[data-count="2"], .k-choices[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .k-choices[data-count="4"] .k-choice { min-height: 17rem; padding: 1.75rem; }
+        .k-choices[data-count="4"] .k-choice .k-ghost { font-size: 11rem; }
         .k-choice { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; padding: 2.25rem; border-radius: 2rem;
                     color: #fff; text-align: left; min-height: 23rem; cursor: pointer; border: 0; transition: transform .15s var(--ease); }
         .k-choice:active { transform: scale(.985); }
@@ -180,6 +224,7 @@
         .k-choice-doc { background: linear-gradient(140deg, #3b82f6 0%, #4f46e5 100%); box-shadow: 0 30px 60px -24px rgba(79,70,229,.7); }
         .k-choice-reg { background: linear-gradient(140deg, #10b981 0%, #0f766e 100%); box-shadow: 0 30px 60px -24px rgba(15,118,110,.7); }
         .k-choice-evt { background: linear-gradient(140deg, #f59e0b 0%, #ea580c 100%); box-shadow: 0 30px 60px -24px rgba(234,88,12,.7); }
+        .k-choice-att { background: linear-gradient(140deg, #8b5cf6 0%, #be185d 100%); box-shadow: 0 30px 60px -24px rgba(190,24,93,.65); }
         .k-choice > * { position: relative; }
         .k-choice .k-ghost { position: absolute; right: -1.5rem; bottom: -3rem; font-size: 15rem; opacity: .1; line-height: 1; }
         .k-ico { width: 5rem; height: 5rem; border-radius: 1.5rem; display: flex; align-items: center; justify-content: center; font-size: 2.6rem;
@@ -192,6 +237,7 @@
         .k-choice-doc .k-arrow { color: var(--indigo); }
         .k-choice-reg .k-arrow { color: var(--teal); }
         .k-choice-evt .k-arrow { color: #ea580c; }
+        .k-choice-att .k-arrow { color: #be185d; }
 
         /* ── 3. Scan ── */
         .k-scan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; }
@@ -594,6 +640,9 @@
 
             /* Done / checked in */
             .k-success { width: 4rem; height: 4rem; font-size: 2rem; }
+            .k-attphoto { width: 6rem; height: 6rem; }
+            .k-attphoto .k-avatar { font-size: 2.5rem; }
+            .k-attphoto .k-attbadge { width: 2.2rem; height: 2.2rem; font-size: 1.15rem; }
             .k-ticket { margin: 1rem auto; border-radius: 1.35rem; }
             .k-ticket-top { padding: 1rem 1.25rem .85rem; }
             .k-qno { font-size: 4rem; }
@@ -628,6 +677,9 @@
             .k-hello { margin-bottom: 1.1rem; padding: 1rem 1.25rem; }
             .k-avatar { width: 4.25rem; height: 4.25rem; }
             .k-success { display: none; }
+            .k-attphoto { width: 5.5rem; height: 5.5rem; margin-bottom: .75rem; }
+            .k-attphoto .k-avatar { font-size: 2.3rem; border-width: 4px; }
+            .k-attphoto .k-attbadge { width: 2rem; height: 2rem; font-size: 1rem; border-width: 2px; }
             .k-ticket { margin: 1rem auto; }
             .k-ticket-top { padding: 1rem 2rem .9rem; }
             .k-qno { font-size: clamp(3.5rem, 9vw, 5.5rem); }
@@ -688,6 +740,10 @@
             .k-foot .k-btn-big, .k-foot .k-foot-btns .k-btn { min-height: 2.9rem; font-size: 1rem; padding: .45rem 1rem; border-radius: .9rem; white-space: nowrap; }
             /* Done */
             .k-success { display: none; }
+            .k-attphoto { width: 3.75rem; height: 3.75rem; margin-bottom: .5rem; }
+            .k-attphoto::after { display: none; }
+            .k-attphoto .k-avatar { font-size: 1.6rem; border-width: 3px; box-shadow: 0 0 0 3px var(--att); }
+            .k-attphoto .k-attbadge { width: 1.5rem; height: 1.5rem; font-size: .8rem; border-width: 2px; }
             .k-ticket { margin: .75rem auto; }
             .k-qno { font-size: 3.25rem; }
             .k-next { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -780,6 +836,16 @@
                 <span class="k-evtoday k-hide" id="menu-evt"></span>
                 <span class="k-cta"><span>Scan my ID</span><span class="k-arrow"><i class="mgc_arrow_right_line"></i></span></span>
             </button>
+            @if($offerAttendance)
+            <button type="button" class="k-choice k-choice-att" data-choice="attendance" onclick="K.start('attendance')">
+                <i class="k-ghost mgc_time_line"></i>
+                <span class="k-ico"><i class="mgc_time_line"></i></span>
+                <h2>Time In / Time Out<span class="k-fil">Mag-time in o time out</span></h2>
+                <p>Record your attendance with your Barangay ID.</p>
+                <span class="k-evtoday">{{ $attendances->count() === 1 ? $attendances->first()->name : $attendances->pluck('name')->implode(' · ') }}</span>
+                <span class="k-cta"><span>Scan my ID</span><span class="k-arrow"><i class="mgc_arrow_right_line"></i></span></span>
+            </button>
+            @endif
             @if($offerRegister)
             <button type="button" class="k-choice k-choice-reg" data-choice="register" onclick="K.register()">
                 <i class="k-ghost mgc_user_add_line"></i>
@@ -800,7 +866,22 @@
         <div class="k-scan-grid">
             <div class="k-scan-side">
                 <div id="scan-event" class="k-hide"></div>
-                <span class="k-eyebrow"><i class="mgc_qrcode_line"></i> <span id="scan-step">Step 1 of 5</span></span>
+                <div id="scan-att" class="k-attclock k-hide">
+                    <i class="mgc_time_line"></i>
+                    <div style="min-width:0">
+                        @if($attendances->count() === 1)
+                        <small>Time In / Time Out for · Para sa</small>
+                        <b>{{ $attendances->first()->name }}</b>
+                        @if($attendances->first()->description)<span class="meta">{{ $attendances->first()->description }}</span>@endif
+                        @else
+                        <small>Time In / Time Out for · Para sa</small>
+                        <ul>@foreach($attendances as $a)<li>{{ $a->name }}</li>@endforeach</ul>
+                        <span class="meta">If you are in more than one, you will choose after scanning.</span>
+                        @endif
+                    </div>
+                    <div class="k-attnow"><small>Time now</small><b id="scan-att-clock"></b></div>
+                </div>
+                <span class="k-eyebrow" id="scan-step-wrap"><i class="mgc_qrcode_line"></i> <span id="scan-step">Step 1 of 5</span></span>
                 <h1 class="k-title" id="scan-title">Scan your Barangay ID<span class="k-fil">I-scan ang iyong Barangay ID</span></h1>
                 <ol class="k-tips">
                     <li><span>1</span> Find the QR code on your Barangay ID.</li>
@@ -972,6 +1053,47 @@
     </div></div>
 </section>
 
+{{-- 3f. Attendance: in more than one attendance → pick one --}}
+<section id="s-attrule" class="k-screen k-hide">
+    @include('kiosk._bar', ['back' => 'scan', 'step' => null])
+    <div class="k-body"><div class="k-wrap">
+        <div class="k-hello">
+            <div id="attrule-photo"></div>
+            <div>
+                <h2 id="attrule-name"></h2>
+                <p>Not you? Tap <b>Home</b> and scan your own ID.</p>
+            </div>
+        </div>
+        <h1 class="k-title">Which attendance are you timing in for?<span class="k-fil">Para saan ang iyong time in?</span></h1>
+        <div class="k-rulelist" id="attrule-list"></div>
+    </div></div>
+</section>
+
+{{-- 3g. Attendance recorded --}}
+<section id="s-attdone" class="k-screen k-hide">
+    @include('kiosk._bar', ['back' => '', 'step' => null])
+    <div class="k-body"><div class="k-done">
+        <div class="k-attphoto" id="attdone-icon"></div>
+        <h1 class="k-title" id="attdone-title"></h1>
+        <div class="k-ticket">
+            <div class="k-ticket-top">
+                <small>Attendance · Pagdalo</small>
+                <div class="k-joined-evt" id="attdone-rule"></div>
+            </div>
+            <div class="k-ticket-cut"></div>
+            <div class="k-ticket-bot" style="display:block">
+                <div class="k-attwho" id="attdone-name"></div>
+                <div class="k-atttimes" id="attdone-times"></div>
+                <div class="k-attnote k-hide" id="attdone-note"></div>
+            </div>
+        </div>
+        <button type="button" class="k-btn k-btn-primary k-btn-big k-done-btn" onclick="K.nextAttendance()">
+            <i class="mgc_qrcode_line"></i> Next person <span id="attdone-count" style="opacity:.75;font-weight:600"></span>
+            <span class="k-bar-fill" id="attdone-bar"></span>
+        </button>
+    </div></div>
+</section>
+
 {{-- 4. Hello + choose a document --}}
 <section id="s-docs" class="k-screen k-hide">
     @include('kiosk._bar', ['back' => 'details', 'step' => 3])
@@ -1130,6 +1252,7 @@ const K = (() => {
         update: @json(route('kiosk.update')),
         join: @json(route('kiosk.join')),
         events: @json(route('kiosk.events')),
+        attendance: @json(route('kiosk.attendance')),
     };
     const CIVILS = @json($civils);
     const LOADED = Date.now();
@@ -1145,12 +1268,17 @@ const K = (() => {
     function setMode(m) {
         mode = m;
         document.body.classList.toggle('mode-events', m === 'events');
+        document.body.classList.toggle('mode-attendance', m === 'attendance');
+        $('scan-att').classList.toggle('k-hide', m !== 'attendance');
+        if (m === 'attendance') attClock();
         document.querySelectorAll('.k-stepnav li:nth-child(3) .k-steplbl').forEach(el => el.textContent = m === 'events' ? 'Event' : 'Document');
         // The Event step is the 2nd of 2 (the step guide is drawn for documents, where it is 3rd).
         document.querySelectorAll('.k-stepnav li:nth-child(3) .k-stepnum').forEach(el => { if (!el.querySelector('i')) el.textContent = m === 'events' ? '2' : '3'; });
         $('scan-step').textContent = m === 'events' ? 'Step 1 of 2' : 'Step 1 of 5';
         $('scan-title').innerHTML = m === 'events'
             ? 'Scan your ID to check in<span class="k-fil">I-scan ang ID para mag-check in</span>'
+            : m === 'attendance'
+            ? 'Scan your ID to time in or out<span class="k-fil">I-scan ang ID para mag-time in o time out</span>'
             : 'Scan your Barangay ID<span class="k-fil">I-scan ang iyong Barangay ID</span>';
         $('scan-event').classList.toggle('k-hide', m !== 'events');
         if (m === 'events') loadEvents();
@@ -1284,6 +1412,9 @@ const K = (() => {
         $('clock-date').textContent = d.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' });
     }
     tick(); setInterval(tick, 15000);
+    // The clock on the Time In / Time Out scan screen (times saved are the server's).
+    function attClock() { $('scan-att-clock').textContent = new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }); }
+    setInterval(() => { if (mode === 'attendance') attClock(); }, 5000);
 
     // ── Idle: back to the start screen ──
     let lastTouch = Date.now(), idleShown = false;
@@ -1291,8 +1422,8 @@ const K = (() => {
     ['pointerdown', 'keydown', 'input', 'scroll'].forEach(ev => document.addEventListener(ev, bump, { capture: true, passive: true }));
     setInterval(() => {
         // Event check-in desk: the scan screen stays ready for the next resident.
-        if (screen === 'attract' || busy || (screen === 'scan' && mode === 'events')) return;
-        const limit = screen === 'update' ? 180 : ['purpose', 'preview', 'details', 'events'].includes(screen) ? 120 : (['done', 'joined'].includes(screen) ? 9999 : 60);
+        if (screen === 'attract' || busy || (screen === 'scan' && ['events', 'attendance'].includes(mode))) return;
+        const limit = screen === 'update' ? 180 : ['purpose', 'preview', 'details', 'events'].includes(screen) ? 120 : (['done', 'joined', 'attdone'].includes(screen) ? 9999 : 60);
         const idle = (Date.now() - lastTouch) / 1000;
         if (idle >= limit + 15) { idleShown = false; $('o-idle').classList.add('k-hide'); home(); }
         else if (idle >= limit) {
@@ -1339,7 +1470,7 @@ const K = (() => {
     // ── USB QR scanner (types the code like a keyboard, then Enter) ──
     let buf = '', lastKey = 0;
     // Screens where a new scan is welcome (the next person in line can just scan).
-    const SCAN_OK = ['attract', 'menu', 'scan', 'details', 'docs', 'events', 'done', 'joined'];
+    const SCAN_OK = ['attract', 'menu', 'scan', 'details', 'docs', 'events', 'done', 'joined', 'attrule', 'attdone'];
     const TEST_KEYS = @json((bool) config('app.debug'));
     document.addEventListener('keydown', e => {
         if (e.target.matches && e.target.matches('input, textarea, select')) return;
@@ -1480,7 +1611,10 @@ const K = (() => {
         clearInterval(doneTimer);
         hideMsg();
         // Scanned on the start screen or menu: an events-only kiosk checks in.
-        if (['attract', 'menu'].includes(screen) && onlyChoice() === 'events') setMode('events');
+        if (['attract', 'menu'].includes(screen) && ['events', 'attendance'].includes(onlyChoice())) setMode(onlyChoice());
+        // Scanned on the attendance result or rule screen: the next person times in or out.
+        if (['attrule', 'attdone'].includes(screen)) setMode('attendance');
+        if (mode === 'attendance') { go('scan'); return attScan(testId ? { test_id: testId } : { code }); }
         go('scan');
         busy = true;
         $('scan-msg').innerHTML = '<div class="k-status wait"><span class="k-spin"></span> Checking your ID…</div>';
@@ -1578,6 +1712,88 @@ const K = (() => {
             msg("Can't join this event", e.message, { icon: 'mgc_alert_line' });
             btn.innerHTML = label; btn.disabled = false;
         } finally { busy = false; }
+    }
+
+    // ── Attendance: Time In / Time Out ──
+    async function attScan(body) {
+        busy = true;
+        $('scan-msg').innerHTML = '<div class="k-status wait"><span class="k-spin"></span> Checking your ID…</div>';
+        try {
+            const d = await post(URLS.attendance, body);
+            st = { code: d.code, citizen: d.citizen };
+            d.choose ? attChoose(d.choose) : attDone(d);
+        } catch (e) {
+            $('scan-msg').innerHTML = `<div class="k-status err"><i class="mgc_close_circle_line" style="font-size:1.4rem"></i><span>${esc(e.message)}</span></div>`;
+        } finally { busy = false; }
+    }
+    function attChoose(rules) {
+        const c = st.citizen;
+        $('attrule-photo').innerHTML = avatar(c);
+        $('attrule-name').innerHTML = `Hello, ${esc(c.first)}! 👋<span class="k-fil" style="font-size:.5em;color:var(--muted);opacity:1">Kumusta, ${esc(c.first)}!</span>`;
+        $('attrule-list').innerHTML = rules.map(r => `<button type="button" class="k-rulebtn" data-rule="${Number(r.id)}">
+            <i class="mgc_time_line"></i><div style="min-width:0"><b>${esc(r.name)}</b>${r.description ? `<span>${esc(r.description)}</span>` : ''}</div></button>`).join('');
+        $('attrule-list').querySelectorAll('[data-rule]').forEach(b => b.addEventListener('click', () => attPick(Number(b.dataset.rule), b)));
+        go('attrule');
+    }
+    async function attPick(id, btn) {
+        if (busy) return;
+        busy = true;
+        btn.disabled = true;
+        try {
+            attDone(await post(URLS.attendance, { code: st.code, attendance_id: id }));
+        } catch (e) {
+            msg("Can't record your attendance", e.message, { icon: 'mgc_alert_line', then: () => { st = {}; go('scan'); } });
+            btn.disabled = false;
+        } finally { busy = false; }
+    }
+    function attDone(d) {
+        const out = d.action === 'out';
+        const icon = $('attdone-icon');
+        // The person's photo (or first letter) so staff can see who scanned, with a badge for in / out / already.
+        icon.className = 'k-attphoto' + (d.repeat ? ' att-repeat' : out ? ' att-out' : '');
+        icon.innerHTML = avatar(d.citizen)
+            + `<span class="k-attbadge"><i class="${d.repeat ? 'mgc_information_line' : out ? 'mgc_exit_line' : 'mgc_check_line'}"></i></span>`;
+        $('attdone-title').innerHTML = d.repeat
+            ? `${esc(d.message)}<span class="k-fil">${out ? 'Naka-time out ka na.' : 'Naka-time in ka na.'}</span>`
+            : out ? 'Time Out recorded<span class="k-fil">Naitala na ang iyong time out</span>'
+                  : 'Time In recorded<span class="k-fil">Naitala na ang iyong time in</span>';
+        $('attdone-rule').textContent = d.attendance || 'Attendance';
+        $('attdone-name').textContent = d.citizen.name;
+        const box = (label, value) => `<div><small>${esc(label)}</small><b>${esc(value)}</b></div>`;
+        $('attdone-times').innerHTML = [
+            box('Time In', d.time_in),
+            d.time_out ? box('Time Out', d.time_out) : '',
+            out && d.hours ? box('This time', d.hours) : '',
+            box('Today total', d.today_total),
+        ].join('');
+        // Duty hours: late on the first Time In of the day, or leaving before the duty end.
+        const note = $('attdone-note');
+        if (!d.repeat && (d.late || d.undertime)) {
+            note.className = 'k-attnote' + (d.late ? '' : ' under');
+            note.innerHTML = d.late
+                ? `<i class="mgc_alarm_1_line"></i><span>Late by ${esc(d.late)} · Duty starts ${esc(d.duty_start)}<small>Huli ka ng ${esc(d.late)}</small></span>`
+                : `<i class="mgc_exit_line"></i><span>Leaving ${esc(d.undertime)} before duty ends (${esc(d.duty_end)})<small>Undertime if you don't come back today · Undertime kung hindi ka na babalik</small></span>`;
+        } else {
+            note.className = 'k-attnote k-hide';
+            note.innerHTML = '';
+        }
+        go('attdone');
+        let left = d.repeat ? 5 : 7;
+        $('attdone-count').textContent = `(${left})`;
+        const bar = $('attdone-bar');
+        bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
+        requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = `transform ${left}s linear`; bar.style.transform = 'scaleX(0)'; }));
+        clearInterval(doneTimer);
+        doneTimer = setInterval(() => { left--; $('attdone-count').textContent = `(${left})`; if (left <= 0) nextAttendance(); }, 1000);
+    }
+    // Back to "Scan your ID" for the next person in line.
+    function nextAttendance() {
+        clearInterval(doneTimer);
+        st = {}; busy = false;
+        hideMsg();
+        setMode('attendance');
+        go('scan');
+        if (camByCamera) setTimeout(camOpen, 400);
     }
 
     // ── Update my details ──
@@ -1822,7 +2038,7 @@ const K = (() => {
     document.addEventListener('contextmenu', e => e.preventDefault());
     carousel(true);
 
-    return { go, home, start, nextResident, preview, submit, wrong, register, stillHere: bump, detailsOk, openUpdate, sendUpdate, camOpen, camClose, camFlip, logoutCancel, logoutGo };
+    return { go, home, start, nextResident, nextAttendance, preview, submit, wrong, register, stillHere: bump, detailsOk, openUpdate, sendUpdate, camOpen, camClose, camFlip, logoutCancel, logoutGo };
 })();
 </script>
 @include('partials.zone-field-types')

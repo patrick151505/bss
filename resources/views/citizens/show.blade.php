@@ -445,6 +445,15 @@
             if ($eduApps !== null) {
                 $profileTabs[] = ['id' => 'tab-education', 'label' => 'Education', 'icon' => 'mgc_school_line', 'count' => $eduApps->count(), 'color' => 'info'];
             }
+            // Attendance (Time In / Time Out at the kiosk): only for users who may see it.
+            $attLogs = auth()->user()->can('attendance.view')
+                ? \App\Models\AttendanceLog::with(['attendance:id,name', 'editor:id,name'])->where('citizen_id', $citizen->id)->orderByDesc('time_in')->limit(100)->get()
+                : null;
+            if ($attLogs !== null) {
+                $attMonthMin = (int) \App\Models\AttendanceLog::where('citizen_id', $citizen->id)->where('status', \App\Models\AttendanceLog::CLOSED)
+                    ->whereBetween('time_in', [now()->startOfMonth(), now()->endOfMonth()])->sum('minutes');
+                $profileTabs[] = ['id' => 'tab-attendance', 'label' => 'Attendance', 'icon' => 'mgc_time_line', 'count' => $attLogs->count(), 'color' => 'primary'];
+            }
             // Ayuda given to this citizen, or to their family / household.
             $ayudaRows = auth()->user()->can('ayuda.view')
                 ? \App\Models\AyudaRecipient::with(['ayuda.items', 'citizen', 'claimedBy'])->concerning($citizen)->latest()->get()
@@ -940,6 +949,52 @@
             </div>
             @endif
 
+            {{-- ── Tab: Attendance (Time In / Time Out at the kiosk) ── --}}
+            @if($attLogs !== null)
+            <div id="tab-attendance" class="profile-tab-panel hidden">
+                @if($attLogs->isEmpty())
+                    <div class="flex flex-col items-center gap-2 py-12 text-gray-400">
+                        <i class="mgc_time_line text-4xl"></i>
+                        <p class="text-sm">No Time In / Time Out on record.</p>
+                    </div>
+                @else
+                <div class="flex justify-between items-center gap-3 px-4 pt-4 flex-wrap">
+                    <p class="text-sm text-gray-600 dark:text-gray-300">This month: <b class="text-gray-800 dark:text-gray-100">{{ \App\Models\AttendanceLog::formatMinutes($attMonthMin) }}</b></p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Date</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Attendance</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Time In</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Time Out</th>
+                                <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Hours</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-400">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                            @foreach($attLogs as $al)
+                            @php [$alLabel, $alPill, $alDot] = $al->status_info; @endphp
+                            <tr class="{{ $al->status === 'void' ? 'opacity-60' : '' }}">
+                                <td class="px-4 py-3 whitespace-nowrap text-gray-800 dark:text-gray-100">{{ $al->time_in->format('M d, Y') }}</td>
+                                <td class="px-4 py-3"><a href="{{ route('attendance.show', ['attendance' => $al->attendance_id, 'search' => $citizen->fname . ' ' . $citizen->lname, 'period' => 'whole']) }}" class="text-gray-700 dark:text-gray-300 hover:text-primary">{{ $al->attendance?->name }}</a></td>
+                                <td class="px-4 py-3 whitespace-nowrap text-gray-800 dark:text-gray-100">{{ $al->time_in->format('g:i A') }}</td>
+                                <td class="px-4 py-3 whitespace-nowrap text-gray-800 dark:text-gray-100">{{ $al->time_out ? ($al->time_out->isSameDay($al->time_in) ? $al->time_out->format('g:i A') : $al->time_out->format('M d, g:i A')) : '—' }}</td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap text-gray-800 dark:text-gray-100">{{ $al->status === 'closed' ? $al->hours_text : '—' }}</td>
+                                <td class="px-4 py-3">
+                                    <span class="inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-xs font-medium whitespace-nowrap {{ $alPill }}"><span class="w-1.5 h-1.5 inline-block {{ $alDot }} rounded-full"></span>{{ $alLabel }}</span>
+                                    @if($al->isEdited())<span class="text-xs text-warning ms-1 cursor-help" title="Edited by {{ $al->editor?->name ?? '—' }}: {{ $al->edit_reason }}"><i class="mgc_edit_line"></i></span>@endif
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @endif
+            </div>
+            @endif
+
             {{-- ── Tab: Activity log (everything recorded about this citizen) ── --}}
             @if($activity !== null)
             @php
@@ -951,6 +1006,9 @@
                     'hold' => 'bg-warning/15 text-warning', 'hold_placed' => 'bg-warning/15 text-warning', 'hold_lifted' => 'bg-success/15 text-success',
                 ];
                 $areaOf = function ($log) {
+                    if (!empty($log->properties['attendance_log_id'])) {
+                        return ['Attendance', 'mgc_time_line', auth()->user()->can('attendance.view') ? route('attendance.index') : null];
+                    }
                     return match (strtolower($log->subject_type)) {
                         'citizen'          => ['Profile', 'mgc_user_3_line', null],
                         'citizen_id'       => ['Barangay ID', 'mgc_idcard_line', null],

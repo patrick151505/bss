@@ -200,9 +200,37 @@
             </li>
             @endcan
 
-            @if(auth()->user()?->canAny(['health.view', 'education.view', 'ayuda.view', 'bdrrm.view', 'events.view', 'documents.view', 'inventory_schedule.view', 'inventory_releases.view', 'inventory_rentals.view', 'inventory_items.view', 'inventory_categories.view']))
+            {{-- Services: what residents come to the barangay for --}}
+            @if(auth()->user()?->canAny(['documents.view', 'health.view', 'ayuda.view', 'education.view']))
             <li class="menu-title">Services</li>
             @endif
+
+            @can('documents.view')
+            <li class="menu-item {{ request()->routeIs('documents.requests.*') || request()->routeIs('documents.types.*') || request()->routeIs('documents.dashboard') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
+                    <span class="menu-icon"><i class="mgc_document_2_line"></i></span>
+                    <span class="menu-text">Documents</span>
+                    <span class="menu-arrow"></span>
+                </a>
+                <ul class="sub-menu {{ request()->routeIs('documents.requests.*') || request()->routeIs('documents.types.*') || request()->routeIs('documents.dashboard') ? '' : 'hidden' }}">
+                    <li class="menu-item {{ request()->routeIs('documents.dashboard') ? 'active' : '' }}">
+                        <a href="{{ route('documents.dashboard') }}" class="menu-link">
+                            <span class="menu-text">Dashboard</span>
+                        </a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('documents.requests.*') ? 'active' : '' }}">
+                        <a href="{{ route('documents.requests.index') }}" class="menu-link">
+                            <span class="menu-text">Requests</span>
+                        </a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('documents.types.*') ? 'active' : '' }}">
+                        <a href="{{ route('documents.types.index') }}" class="menu-link">
+                            <span class="menu-text">Document Types</span>
+                        </a>
+                    </li>
+                </ul>
+            </li>
+            @endcan
 
             @can('health.view')
             <li class="menu-item {{ request()->routeIs('health.*') ? 'active open' : '' }}">
@@ -242,24 +270,6 @@
             </li>
             @endcan
 
-            @can('bdrrm.view')
-            <li class="menu-item {{ request()->routeIs('bdrrm.*') ? 'active open' : '' }}">
-                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
-                    <span class="menu-icon"><i class="mgc_umbrella_line"></i></span>
-                    <span class="menu-text">BDRRM</span>
-                    <span class="menu-arrow"></span>
-                </a>
-                <ul class="sub-menu {{ request()->routeIs('bdrrm.*') ? '' : 'hidden' }}">
-                    <li class="menu-item {{ request()->routeIs('bdrrm.*') && ! request()->routeIs('bdrrm.centers.*') ? 'active' : '' }}">
-                        <a href="{{ route('bdrrm.index') }}" class="menu-link"><span class="menu-text">Incidents</span></a>
-                    </li>
-                    <li class="menu-item {{ request()->routeIs('bdrrm.centers.*') ? 'active' : '' }}">
-                        <a href="{{ route('bdrrm.centers.index') }}" class="menu-link"><span class="menu-text">Evacuation centers</span></a>
-                    </li>
-                </ul>
-            </li>
-            @endcan
-
             @can('education.view')
             <li class="menu-item {{ request()->routeIs('education.*') ? 'active open' : '' }}">
                 <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
@@ -281,6 +291,11 @@
             </li>
             @endcan
 
+            {{-- Operations: running the barangay --}}
+            @if(auth()->user()?->canAny(['events.view', 'attendance.view', 'inventory_schedule.view', 'inventory_releases.view', 'inventory_rentals.view', 'inventory_items.view', 'inventory_categories.view', 'bdrrm.view']))
+            <li class="menu-title">Operations</li>
+            @endif
+
             @can('events.view')
             <li class="menu-item {{ request()->routeIs('events.*') ? 'active' : '' }}">
                 <a href="{{ route('events.index') }}" class="menu-link">
@@ -290,30 +305,12 @@
             </li>
             @endcan
 
-            @can('documents.view')
-            <li class="menu-item {{ request()->routeIs('documents.requests.*') || request()->routeIs('documents.types.*') || request()->routeIs('documents.dashboard') ? 'active open' : '' }}">
-                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
-                    <span class="menu-icon"><i class="mgc_document_2_line"></i></span>
-                    <span class="menu-text">Documents</span>
-                    <span class="menu-arrow"></span>
+            @can('attendance.view')
+            <li class="menu-item {{ request()->routeIs('attendance.*') ? 'active' : '' }}">
+                <a href="{{ route('attendance.index') }}" class="menu-link">
+                    <span class="menu-icon"><i class="mgc_time_line"></i></span>
+                    <span class="menu-text">Attendance</span>
                 </a>
-                <ul class="sub-menu {{ request()->routeIs('documents.requests.*') || request()->routeIs('documents.types.*') || request()->routeIs('documents.dashboard') ? '' : 'hidden' }}">
-                    <li class="menu-item {{ request()->routeIs('documents.dashboard') ? 'active' : '' }}">
-                        <a href="{{ route('documents.dashboard') }}" class="menu-link">
-                            <span class="menu-text">Dashboard</span>
-                        </a>
-                    </li>
-                    <li class="menu-item {{ request()->routeIs('documents.requests.*') ? 'active' : '' }}">
-                        <a href="{{ route('documents.requests.index') }}" class="menu-link">
-                            <span class="menu-text">Requests</span>
-                        </a>
-                    </li>
-                    <li class="menu-item {{ request()->routeIs('documents.types.*') ? 'active' : '' }}">
-                        <a href="{{ route('documents.types.index') }}" class="menu-link">
-                            <span class="menu-text">Document Types</span>
-                        </a>
-                    </li>
-                </ul>
             </li>
             @endcan
 
@@ -363,6 +360,24 @@
                 </ul>
             </li>
             @endcanany
+
+            @can('bdrrm.view')
+            <li class="menu-item {{ request()->routeIs('bdrrm.*') ? 'active open' : '' }}">
+                <a href="javascript:void(0)" data-fc-type="collapse" class="menu-link">
+                    <span class="menu-icon"><i class="mgc_umbrella_line"></i></span>
+                    <span class="menu-text">BDRRM</span>
+                    <span class="menu-arrow"></span>
+                </a>
+                <ul class="sub-menu {{ request()->routeIs('bdrrm.*') ? '' : 'hidden' }}">
+                    <li class="menu-item {{ request()->routeIs('bdrrm.*') && ! request()->routeIs('bdrrm.centers.*') ? 'active' : '' }}">
+                        <a href="{{ route('bdrrm.index') }}" class="menu-link"><span class="menu-text">Incidents</span></a>
+                    </li>
+                    <li class="menu-item {{ request()->routeIs('bdrrm.centers.*') ? 'active' : '' }}">
+                        <a href="{{ route('bdrrm.centers.index') }}" class="menu-link"><span class="menu-text">Evacuation centers</span></a>
+                    </li>
+                </ul>
+            </li>
+            @endcan
 
             @feature('budget')
             @can('budget.view')

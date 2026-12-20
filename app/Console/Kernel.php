@@ -23,6 +23,11 @@ class Kernel extends ConsoleKernel
         $schedule->call(fn () => \App\Models\TrustedDevice::where('expires_at', '<=', now())->delete())
             ->daily()->name('trusted-devices:prune')->withoutOverlapping();
 
+        // Attendance: sessions open 16 hours with no Time Out close as "No time out" (0 hours).
+        // Pages and kiosk scans also do this, so it still happens without the cron job.
+        $schedule->call(fn () => \App\Models\AttendanceLog::closeStale())
+            ->hourly()->name('attendance:close-stale')->withoutOverlapping();
+
         // Proof that the server's cron job is calling the scheduler (shown on Settings → Backups).
         $schedule->call(fn () => @touch(storage_path('framework/scheduler-heartbeat')))->everyFiveMinutes();
     }

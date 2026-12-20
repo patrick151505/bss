@@ -882,6 +882,7 @@ const ACT_CATS = {
     events:    { label: 'Events',    icon: 'mgc_calendar_line' },
     health:    { label: 'Health',    icon: 'mgc_heartbeat_line' },
     education: { label: 'Education', icon: 'mgc_school_line' },
+    attendance: { label: 'Attendance', icon: 'mgc_time_line' },
     ayuda:     { label: 'Ayuda',     icon: 'mgc_gift_line' },
     inventory: { label: 'Inventory', icon: 'mgc_box_3_line' },
     records:   { label: 'Record',    icon: 'mgc_history_line' },

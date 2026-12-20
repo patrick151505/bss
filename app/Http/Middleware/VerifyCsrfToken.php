@@ -21,5 +21,6 @@ class VerifyCsrfToken extends Middleware
         'kiosk/submit',
         'kiosk/update',
         'kiosk/join',
+        'kiosk/attendance',
     ];
 }

@@ -1348,6 +1348,19 @@ class CitizenController extends Controller
             }
         }
 
+        if ($user->can('attendance.view')) {
+            $tq = \App\Models\AttendanceLog::with('attendance:id,name')->where('citizen_id', $citizen->id);
+            $counts['attendance'] = (clone $tq)->count();
+            foreach ($tq->orderByDesc('time_in')->limit(50)->get() as $t) {
+                [$label] = $t->status_info;
+                $times = 'In ' . $t->time_in->format('g:i A') . ($t->time_out ? ' · Out ' . $t->time_out->format($t->time_out->isSameDay($t->time_in) ? 'g:i A' : 'M d, g:i A') : '')
+                    . ($t->status === \App\Models\AttendanceLog::CLOSED ? ' · ' . $t->hours_text : '') . ($t->isEdited() ? ' · edited' : '');
+                $tone = ['open' => 'info', 'closed' => 'success', 'no_out' => 'warning', 'void' => 'gray'][$t->status] ?? 'gray';
+                $add('attendance', 'mgc_time_line', ($t->attendance?->name ?? 'Attendance'), $times, $label, $tone, $t->time_in,
+                    route('attendance.show', ['attendance' => $t->attendance_id, 'period' => 'custom', 'from' => $t->time_in->toDateString(), 'to' => $t->time_in->toDateString(), 'search' => $citizen->fname . ' ' . $citizen->lname]));
+            }
+        }
+
         $canRel   = $user->can('inventory_releases.view');
         $canRent  = $user->can('inventory_rentals.view');
         $canSched = $user->can('inventory_schedule.view');
@@ -1385,7 +1398,10 @@ class CitizenController extends Controller
         $holds = $citizen->holds()->orderByDesc('placed_at')->get();
         $logs  = $user->can('activity_logs.view')
             ? \App\Models\ActivityLog::with('user')->where('subject_type', 'citizen')->where('subject_id', $citizen->id)
-                ->whereNotIn('action', ['hold_placed', 'hold_lifted'])->orderByDesc('created_at')->limit(30)->get()
+                ->whereNotIn('action', ['hold_placed', 'hold_lifted'])
+                // Time In / Time Out entries are listed under Attendance instead.
+                ->where(fn ($q) => $q->whereNull('properties')->orWhereRaw("JSON_EXTRACT(properties, '$.attendance_log_id') IS NULL"))
+                ->orderByDesc('created_at')->limit(30)->get()
             : collect();
         $counts['records'] = $ids->count() + $holds->count() + $logs->count();
         foreach ($ids as $i) {

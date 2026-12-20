@@ -33,14 +33,18 @@ class KioskSettingsController extends Controller
         ]);
     }
 
-    /** Show or hide "Register as a resident" on the kiosk menu. */
+    /** Show or hide a kiosk menu choice: "Register as a resident" or "Time In / Time Out". Each switch sends only its own field. */
     public function options(Request $request)
     {
-        $on = $request->boolean('kiosk_register');
-        \App\Models\Setting::instance()->update(['kiosk_register' => $on]);
-        ActivityLog::record('updated', 'settings', 1, 'Kiosk menu: Register as a resident turned ' . ($on ? 'on' : 'off'));
+        $labels = ['kiosk_register' => 'Register as a resident', 'kiosk_attendance' => 'Time In / Time Out'];
+        $field = collect(array_keys($labels))->first(fn ($f) => $request->has($f));
+        abort_unless($field, 422);
 
-        return back()->with('success', 'Register as a resident is now ' . ($on ? 'shown' : 'hidden') . ' on the kiosk.');
+        $on = $request->boolean($field);
+        \App\Models\Setting::instance()->update([$field => $on]);
+        ActivityLog::record('updated', 'settings', 1, "Kiosk menu: {$labels[$field]} turned " . ($on ? 'on' : 'off'));
+
+        return back()->with('success', "{$labels[$field]} is now " . ($on ? 'shown' : 'hidden') . ' on the kiosk.');
     }
 
     /**

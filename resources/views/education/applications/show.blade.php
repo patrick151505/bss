@@ -242,6 +242,7 @@
                 @endforelse
                 <p id="chk-missing" class="text-xs text-warning mt-3 {{ $chk['missing'] ? '' : 'hidden' }}">Missing: {{ implode(', ', $chk['missing']) }}</p>
                 <p id="chk-done" class="text-xs text-success mt-3 {{ $chk['total'] && !$chk['missing'] ? '' : 'hidden' }}"><i class="mgc_check_circle_line"></i> All required items submitted.</p>
+                @if($canEdit)<p class="text-xs text-gray-400 mt-3"><i class="mgc_save_line"></i> Each tick is saved right away and recorded in the Activity Logs.</p>@endif
             </div>
         </div>
 
@@ -377,9 +378,12 @@ document.querySelectorAll('.chk').forEach(cb => cb.addEventListener('change', as
         miss.textContent = 'Missing: ' + d.missing.join(', ');
         miss.classList.toggle('hidden', !d.missing.length);
         document.getElementById('chk-done').classList.toggle('hidden', !(d.total && !d.missing.length));
+        const name = cb.closest('label')?.querySelector('span')?.childNodes[0]?.textContent?.trim() || 'Requirement';
+        window.Toast?.success(`${name}: ${cb.checked ? 'submitted' : 'removed'}`, { title: 'Saved', duration: 2500 });
     } catch (e) {
         cb.checked = !cb.checked;
-        Swal.fire({ title: 'Not saved', text: 'Check the connection and try again.', icon: 'error' });
+        Swal.fire({ title: 'Not saved', text: 'Check the connection and try again.', icon: 'error',
+            didOpen: () => document.querySelector('.swal2-confirm')?.style.setProperty('background-color', '#727cf5', 'important') });
     } finally {
         cb.disabled = false;
     }

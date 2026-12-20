@@ -101,9 +101,21 @@
                     </span>
                 </label>
             </form>
+            <form method="POST" action="{{ route('settings.kiosks.options') }}" class="flex flex-wrap items-center justify-between gap-3">
+                @csrf
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="hidden" name="kiosk_attendance" value="0">
+                    <input type="checkbox" name="kiosk_attendance" value="1" class="form-switch text-primary"
+                           {{ $brgy->kiosk_attendance ? 'checked' : '' }} onchange="this.form.submit()">
+                    <span>
+                        <span class="block text-sm font-medium text-gray-800 dark:text-gray-100">Show "Time In / Time Out"</span>
+                        <span class="block text-xs text-gray-500 dark:text-gray-400">Off by default. Turn on so people in an open attendance (Operations → Attendance) can Time In and Time Out with their Barangay ID.</span>
+                    </span>
+                </label>
+            </form>
             <p class="text-xs text-gray-500 dark:text-gray-400">
                 The menu only shows what residents can use right now: <strong>Request a document</strong> when at least one document is offered at the kiosk,
-                <strong>Join an event</strong> when an event is open for kiosk check-in today, and <strong>Register</strong> when it is on here.
+                <strong>Join an event</strong> when an event is open for kiosk check-in today, <strong>Time In / Time Out</strong> when it is on here and an attendance is open today, and <strong>Register</strong> when it is on here.
                 When only one choice is left, tapping the start screen goes straight to it, with no menu.
             </p>
         </div>
